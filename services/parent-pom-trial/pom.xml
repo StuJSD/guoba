@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- 第 1 层版本来源：继承 Boot 4.2.0（docs/09 v0.1 已实测） -->
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.2.0</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>guoba</groupId>
+    <artifactId>guoba-root</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>guoba-root (parent-pom-trial)</name>
+    <description>独立验证目录中的根 POM 骨架：仅用于验证聚合/继承/构建，不替代仓库根 pom</description>
+
+    <modules>
+        <module>trial-web</module>
+    </modules>
+
+    <properties>
+        <java.version>25</java.version>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- 验证用临时值、非选型结论；正式 Spring Cloud 版本待 M2 前实测确定。
+             2026.0.0 已确认存在于 Maven 中央仓库，此处仅用于让 BOM import 可构建。 -->
+        <spring-cloud.version>2026.0.0</spring-cloud.version>
+        <guoba.maven-wrapper-plugin.version>3.3.4</guoba.maven-wrapper-plugin.version>
+        <!-- V-02（Spring Cloud Alibaba 适配）/ MyBatis-Plus 兼容性 / Knife4j / JWT：
+             占位、实测后确定，不在本骨架写死版本号或适配结论。 -->
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- 第 2 层：import BOM，只管版本，不引入依赖 -->
+            <dependency>
+                <groupId>org.springframework.cloud</groupId>
+                <artifactId>spring-cloud-dependencies</artifactId>
+                <version>${spring-cloud.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <!-- 第 3 层：V-02 / MyBatis-Plus / Knife4j / JWT 等实测确定后再登记坐标与版本属性 -->
+        </dependencies>
+    </dependencyManagement>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <!-- Boot 父级已管理 compiler / spring-boot 插件版本，此处只集中配置 -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <configuration>
+                        <release>${java.version}</release>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-maven-plugin</artifactId>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-wrapper-plugin</artifactId>
+                    <version>${guoba.maven-wrapper-plugin.version}</version>
+                    <configuration>
+                        <mavenVersion>3.10.2</mavenVersion>
+                    </configuration>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
+</project>

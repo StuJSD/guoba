@@ -1,0 +1,36 @@
+# 操作系统
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE / 编辑器
+.idea/
+*.iml
+.vscode/
+*.code-workspace
+
+# Java / Maven
+target/
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+.mvn/timing.properties
+
+# Node.js
+node_modules/
+dist/
+*.log
+
+# Python（工具脚本）
+__pycache__/
+*.pyc
+
+# 密钥与本地配置：禁止入库，走 GitHub Secrets
+.env
+.env.*
+!.env.example
+application-local.properties
+application-local.yml
+
+# WorkBuddy 会话与记忆数据（本地工作数据，非交付物）
+.workbuddy/
