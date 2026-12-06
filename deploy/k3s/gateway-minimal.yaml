@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: gateway-minimal
-          image: gateway-minimal:sha-1e82310fc0e20e31c89943607e76fde2f9a8ca49d07fb6c9770d8fd559d9b4f1
+          image: gateway-minimal:sha-12d3418d5d091d58b91686e626bcd3b2441c28ba3cd82039214beb92de986f47
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
