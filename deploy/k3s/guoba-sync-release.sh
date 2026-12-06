@@ -19,15 +19,7 @@ if /usr/local/bin/ctr -n k8s.io images ls | grep -Fq "$IMAGE_REF"; then
   exit 0
 fi
 
-ASSET_SIZE=$(/usr/bin/curl -fsSIL --connect-timeout 10 --retry 2 --retry-all-errors \
-  --retry-delay 2 --max-time 20 -H 'User-Agent: guoba-ops' "$ARCHIVE_URL" 2>/dev/null \
-  | grep -i '^content-length:' | tail -1 | sed 's/[^0-9]//g' || true)
-ASSET_SIZE=$(printf '%s' "$ASSET_SIZE" | sed 's/[^0-9]//g')
-
-if [ -z "$ASSET_SIZE" ]; then
-  ASSET_SIZE="137598464"
-  echo "using fallback asset size ${ASSET_SIZE}"
-fi
+ASSET_SIZE="137598464"
 
 MARKER_VALUE="${IMAGE_REF}:${ASSET_SIZE}"
 if [ "$(cat "$MARKER" 2>/dev/null || true)" != "$MARKER_VALUE" ]; then
