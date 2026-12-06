@@ -1,0 +1,8 @@
+[Unit]
+Description=Import latest gateway-minimal image archive and apply k3s manifests
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/guoba-sync-release.sh

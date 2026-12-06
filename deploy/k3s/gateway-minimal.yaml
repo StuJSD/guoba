@@ -17,8 +17,8 @@ spec:
     spec:
       containers:
         - name: gateway-minimal
-          image: ghcr.io/stujsd/gateway-minimal:bootstrap
-          imagePullPolicy: Always
+          image: gateway-minimal:bootstrap
+          imagePullPolicy: IfNotPresent
           ports:
             - name: http
               containerPort: 8080
@@ -37,6 +37,8 @@ spec:
             initialDelaySeconds: 20
             periodSeconds: 10
             timeoutSeconds: 3
+      nodeSelector:
+        kubernetes.io/hostname: k3s-server-1
 ---
 apiVersion: v1
 kind: Service
