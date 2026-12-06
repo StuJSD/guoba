@@ -1,0 +1,12 @@
+[Unit]
+Description=Forward PVE 192.168.1.6:30080 to k3s NodePort
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/guoba-nodeport-forward.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
