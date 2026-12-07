@@ -31,6 +31,9 @@ jobs:
     steps:
       - name: checkout
         uses: actions/checkout@v4
+        with:
+          # PR 事件默认检出 refs/pull/<n>/merge，该 merge ref 可能尚未就绪导致 checkout 失败；改用 head sha 规避时序问题。
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: setup JDK 25 LTS
         uses: actions/setup-java@v4
