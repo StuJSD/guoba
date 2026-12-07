@@ -1,0 +1,10 @@
+# k3s 各节点 /etc/rancher/k3s/registries.yaml（OPS-20261206-002）
+# docker.io 走既有加速；内网 Registry 2 走 NodePort 明文 HTTP。
+# 改动后需在三节点执行 systemctl restart k3s（agent 为 k3s-agent）。
+mirrors:
+  docker.io:
+    endpoint:
+      - https://docker.m.daocloud.io
+  "192.168.1.61:30500":
+    endpoint:
+      - http://192.168.1.61:30500

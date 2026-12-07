@@ -1,10 +1,9 @@
-name: gateway-minimal CI/CD
+name: gateway-minimal backup/archive build
 
+# OPS-20261206-002（总裁裁决 B）：生产自动部署已改为服务器本地编译 + 内网 Registry 2。
+# 本工作流退为备份/按需触发：仅手动 workflow_dispatch 运行，产物归档到 GitHub Release，
+# 不再修改 deploy/k3s/gateway-minimal.yaml，避免与服务器侧流水线争夺部署口径。
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - 'docs/**'
   workflow_dispatch:
 
 permissions:
@@ -12,7 +11,6 @@ permissions:
 
 jobs:
   build-and-publish:
-    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Merge ')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -50,18 +48,4 @@ jobs:
               gateway-minimal.tar
           else
             gh release upload "$TAG" gateway-minimal.tar --clobber
-          fi
-
-      - name: Update deployment image tag
-        if: github.ref == 'refs/heads/main'
-        run: |
-          set -eu
-          IMAGE_TAG="sha-${{ github.sha }}"
-          sed -i "s|image: gateway-minimal:.*|image: gateway-minimal:${IMAGE_TAG}|" deploy/k3s/gateway-minimal.yaml
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add deploy/k3s/gateway-minimal.yaml
-          if ! git diff --cached --quiet; then
-            git commit -m "chore: update gateway-minimal image to ${IMAGE_TAG} [skip ci]"
-            git push
           fi

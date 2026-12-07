@@ -4,7 +4,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <!-- 第 1 层版本来源：继承 Boot 4.2.0（docs/09 v0.1 已实测） -->
+    <!-- 第 1 层版本来源：继承 Boot 4.2.0（docs/05-质量记录/09 v0.1 已实测） -->
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>

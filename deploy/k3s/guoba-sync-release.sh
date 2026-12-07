@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
+# 已废弃（OPS-20261206-002）：生产链路改为服务器本地编译 + 内网 Registry 2。
+# 对应 systemd timer 已在 k3s-server-1 执行 disable --now；保留本文件仅作历史留痕。
 set -euo pipefail
+
+echo "guoba-sync-release.sh is retired; use deploy/k3s/guoba-local-build.sh" >&2
+exit 0
 
 ARCHIVE_URL="https://github.com/StuJSD/guoba/releases/download/v0.0.1/gateway-minimal.tar"
 MANIFEST_URL="https://raw.githubusercontent.com/StuJSD/guoba/main/deploy/k3s/gateway-minimal.yaml"
