@@ -4,11 +4,11 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <!-- 第 1 层版本来源：继承 Boot 4.2.0（docs/05-质量记录/09 v0.1 已实测） -->
+    <!-- 第 1 层版本来源：继承 Boot 4.1.3（04-10 §10.2 第 1 项；ADR-0029 定版） -->
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.2.0</version>
+        <version>4.1.3</version>
         <relativePath/>
     </parent>
 
@@ -16,27 +16,33 @@
     <artifactId>guoba-root</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <packaging>pom</packaging>
-    <name>guoba-root (parent-pom-trial)</name>
-    <description>独立验证目录中的根 POM 骨架：仅用于验证聚合/继承/构建，不替代仓库根 pom</description>
+    <name>guoba-root</name>
+    <description>guoba monorepo aggregator and dependency management parent</description>
 
     <modules>
-        <module>trial-web</module>
+        <module>guoba-common</module>
+        <module>services/gateway-minimal</module>
+        <!-- M5: <module>services/product</module> -->
+        <!-- M7: <module>services/order</module> -->
     </modules>
 
     <properties>
         <java.version>25</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <!-- 验证用临时值、非选型结论；正式 Spring Cloud 版本待 M2 前实测确定。
-             2026.0.0 已确认存在于 Maven 中央仓库，此处仅用于让 BOM import 可构建。 -->
-        <spring-cloud.version>2026.0.0</spring-cloud.version>
+        <!-- 第 2 层：Cloud 列车版本（04-10 §10.2 第 3 项，2025.1.5） -->
+        <spring-cloud.version>2025.1.5</spring-cloud.version>
+        <!-- 第 2 层：SCA 版本（04-10 §10.2 第 4 项，2025.1.0.0） -->
+        <spring-cloud-alibaba.version>2025.1.0.0</spring-cloud-alibaba.version>
+        <!-- Wrapper 插件版本（04-10 §10.2 第 11 项；属性名按 04-10 原文） -->
         <guoba.maven-wrapper-plugin.version>3.3.4</guoba.maven-wrapper-plugin.version>
-        <!-- V-02（Spring Cloud Alibaba 适配）/ MyBatis-Plus 兼容性 / Knife4j / JWT：
-             占位、实测后确定，不在本骨架写死版本号或适配结论。 -->
+        <!-- 04-10 §10.3 仅版本占位、M4 不引入：gateway 5.0.5 / openfeign 5.0.4 /
+             sentinel 2025.1.0.0 / seata 2025.1.0.0 / mybatis-plus、knife4j、jwt 未定版 -->
+        <!-- nacos-client 3.1.1 为 SCA BOM 传递依赖，禁止在 pom 直接声明 -->
     </properties>
 
     <dependencyManagement>
         <dependencies>
-            <!-- 第 2 层：import BOM，只管版本，不引入依赖 -->
+            <!-- 第 2 层：Spring Cloud BOM，第 1 个 import，只管版本不引入依赖 -->
             <dependency>
                 <groupId>org.springframework.cloud</groupId>
                 <artifactId>spring-cloud-dependencies</artifactId>
@@ -44,9 +50,25 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
-            <!-- 第 3 层：V-02 / MyBatis-Plus / Knife4j / JWT 等实测确定后再登记坐标与版本属性 -->
+            <!-- 第 2 层：SCA BOM，第 2 个 import 且必须最后导入 -->
+            <dependency>
+                <groupId>com.alibaba.cloud</groupId>
+                <artifactId>spring-cloud-alibaba-dependencies</artifactId>
+                <version>${spring-cloud-alibaba.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
         </dependencies>
     </dependencyManagement>
+
+    <!-- 仅全体模块共用才放这里；业务专属依赖留在各子模块（沿用 ADR-0026） -->
+    <dependencies>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
 
     <build>
         <pluginManagement>
