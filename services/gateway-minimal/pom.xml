@@ -5,22 +5,15 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>org.springframework.boot</groupId>
-        <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.2.0</version>
-        <relativePath/>
+        <groupId>guoba</groupId>
+        <artifactId>guoba-root</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+        <relativePath>../../pom.xml</relativePath>
     </parent>
 
-    <groupId>guoba</groupId>
     <artifactId>gateway-minimal</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
     <name>gateway-minimal</name>
-    <description>guoba M0.5 minimal Spring Boot gateway for build and health verification</description>
-
-    <properties>
-        <java.version>25</java.version>
-        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    </properties>
+    <description>guoba M4 migrated minimal gateway baseline with Nacos discovery and config starters</description>
 
     <dependencies>
         <dependency>
@@ -31,21 +24,24 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+        <!-- M4 注册/配置中心适配：版本由根 POM 的 SCA BOM 管理，禁止内联 version -->
+        <dependency>
+            <groupId>com.alibaba.cloud</groupId>
+            <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.alibaba.cloud</groupId>
+            <artifactId>spring-cloud-starter-alibaba-nacos-config</artifactId>
+        </dependency>
+        <!-- 04-10 §10.3：gateway / openfeign / sentinel / seata / mybatis-plus 本阶段不引入 -->
     </dependencies>
 
     <build>
         <plugins>
+            <!-- 仅写 artifactId 触发 repackage；版本与配置全部继承根 pluginManagement -->
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-wrapper-plugin</artifactId>
-                <version>3.3.4</version>
-                <configuration>
-                    <mavenVersion>3.10.2</mavenVersion>
-                </configuration>
             </plugin>
         </plugins>
     </build>
