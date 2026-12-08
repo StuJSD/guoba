@@ -89,12 +89,12 @@
 | 新增 `application.yml`（含注释与迁移说明） | 已建 | 已完成 |
 | 删除 `application.properties` 源文件 | 已删（仅源文件，`target/classes` 为历史构建产物，`clean` 后不复存在） | 已完成 |
 | `spring.config.import` 后缀改 `.yml` | 已改 | 已完成 |
-| Nacos 服务端新建 `application.yml` Data ID 并迁移内容 | **已完成**（2026-12-08 08:27，经 PVE 宿主 SSH 用 `nacos.env` 登录后调 v3 admin API）：旧 `application.properties` 现值 `guoba.m4.test=ok`（id=664、type=properties，**保留未删**）；新建 `application.yml` 内容 `guoba.m4.test: ok`（id=787、type=yaml），发布返回 `{"code":0,"data":true,"message":"success"}`，回读一致 | 已完成 |
+| Nacos 服务端新建 `application.yml` Data ID 并迁移内容 | **已完成**（2026-12-08 08:27，经 PVE 宿主 SSH 用 `nacos.env` 登录后调 v3 admin API）：旧 `application.properties` 原值 `guoba.m4.test=ok`（id=664、type=properties）；新建 `application.yml` 内容 `guoba.m4.test: ok`（id=787、type=yaml），发布返回 `{"code":0,"data":true,"message":"success"}`，回读一致。**08:30 按总裁裁决删除旧 Data ID**：DELETE 返回 `{"code":0,"data":true}`，回读 `20004 Config not exist`，删除后复启仍 `health UP 200` | 已完成 |
 | 迁移后启动 + `/actuator/health` 实测 | **已完成**：`java -jar gateway-minimal-0.0.1-SNAPSHOT.jar`（Java 25.0.5.1 / Boot 4.1.3），日志 `[Nacos Config] Load config[dataId=application.yml, group=DEFAULT_GROUP] success`、`Started GatewayMinimalApplication in 2.075 seconds`、`nacos registry ... register finished`；`/actuator/health` → `{"groups":["liveness","readiness"],"status":"UP"}` `HTTP 200`；日志中 `application.properties` 出现 **0 次**；停止后 `HTTP=000` | 已完成 |
 | `20` §6 条款回写、`04` 汇总表与索引更新 | 已回写 | 已完成 |
 | 离线解析校验（用 Boot 4.1.3 实际依赖的 snakeyaml 2.6 直接 `load`） | `PARSE_OK keys=[server, spring, management]`；`import=nacos:application.yml?group=DEFAULT_GROUP`、`name=guoba-gateway`、`port=8080`、`register-enabled=true`、`fail-fast=true`、`include=health,info` 全部正确 | 已完成 |
 
-> 口径：**服务侧与 Nacos 侧迁移、启动实测三项均已完成，该链路已跑通**（证据为上述启动日志与健康端点响应）。旧 `application.properties` Data ID 按回退原则保留，待稳定观察后再由运维决定是否删除。
+> 口径：**服务侧与 Nacos 侧迁移、启动实测三项均已完成，该链路已跑通**（证据为上述启动日志与健康端点响应）。旧 `application.properties` Data ID 已于 2026-12-08 08:30 按总裁裁决删除（回读 `20004 Config not exist`），删除后再次启动复验通过（`Load config[dataId=application.yml] success`、`health UP 200`、日志零 ERROR）。**当前 Nacos 侧与本地源码均仅存 `.yml` 单一格式**，与裁决③"禁止两种格式并存"一致。
 
 ### 实测新增发现（2026-12-08，需运维知悉）
 
