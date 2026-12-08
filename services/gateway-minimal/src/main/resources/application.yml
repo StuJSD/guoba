@@ -1,0 +1,33 @@
+# guoba-gateway-minimal 应用配置
+# 格式口径：ADR-0030 —— 应用侧统一 YAML（.yml），禁止 .properties；部署清单维持 .yaml。
+# 约定：UTF-8、禁止 Tab 缩进；Data ID 后缀须与本地文件一致。
+
+server:
+  port: 8080
+
+spring:
+  application:
+    name: guoba-gateway
+  config:
+    # SCA 2025.1.0.0 已移除 bootstrap 配置支持，改用 spring.config.import。
+    # M4 补测：直连内网 Nacos（LXC 202 / 192.168.1.73），public 命名空间、DEFAULT_GROUP。
+    # ADR-0030：原 nacos:application.properties 已随本文件迁移为 .yml，Nacos 侧需同步新建同名 Data ID。
+    import: "nacos:application.yml?group=DEFAULT_GROUP"
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 192.168.1.73:8848
+        # M4 补测阶段开启注册并 fail-fast，连不上服务端即启动失败，避免"假成功"。
+        register-enabled: true
+        fail-fast: true
+      config:
+        server-addr: 192.168.1.73:8848
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+# 鉴权用户名/口令仅由启动进程环境变量注入（SPRING_CLOUD_NACOS_USERNAME /
+# SPRING_CLOUD_NACOS_PASSWORD，并覆盖 discovery/config 作用域），禁止明文落盘。
