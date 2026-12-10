@@ -20,20 +20,20 @@
     <description>guoba monorepo aggregator and dependency management parent</description>
 
     <modules>
-        <module>services/guoba-common</module>
-        <module>services/gateway-minimal</module>
-        <!-- M5: <module>services/product</module> -->
-        <!-- M7: <module>services/order</module> -->
+        <module>guoba-common</module>
+        <module>gateway-minimal</module>
+        <!-- <module>product</module> -->
+        <!-- <module>order</module> -->
     </modules>
 
     <properties>
         <java.version>25</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <!-- 第 2 层：Cloud 列车版本（04-10 §10.2 第 3 项，2025.1.5） -->
+        <!-- 第 2 层：Cloud 列车版本 -->
         <spring-cloud.version>2025.1.5</spring-cloud.version>
-        <!-- 第 2 层：SCA 版本（04-10 §10.2 第 4 项，2025.1.0.0） -->
+        <!-- 第 2 层：SCA 版本 -->
         <spring-cloud-alibaba.version>2025.1.0.0</spring-cloud-alibaba.version>
-        <!-- Wrapper 插件版本（04-10 §10.2 第 11 项；属性名按 04-10 原文） -->
+        <!-- Wrapper 插件版本 -->
         <guoba.maven-wrapper-plugin.version>3.3.4</guoba.maven-wrapper-plugin.version>
         <!-- 04-10 §10.3 仅版本占位、M4 不引入：gateway 5.0.5 / openfeign 5.0.4 /
              sentinel 2025.1.0.0 / seata 2025.1.0.0 / mybatis-plus、knife4j、jwt 未定版 -->
