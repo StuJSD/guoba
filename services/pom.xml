@@ -20,7 +20,7 @@
     <description>guoba monorepo aggregator and dependency management parent</description>
 
     <modules>
-        <module>guoba-common</module>
+        <module>services/guoba-common</module>
         <module>services/gateway-minimal</module>
         <!-- M5: <module>services/product</module> -->
         <!-- M7: <module>services/order</module> -->
