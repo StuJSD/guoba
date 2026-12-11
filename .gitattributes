@@ -1,3 +1,7 @@
-# .gitattributes 自身与 shell 脚本必须是 LF，否则 Windows clone 后在 Linux 上 bad interpreter
+# 这些文件在 Linux 上被 shell / kaniko / kubectl 直接读取，必须是 LF：
+# Windows clone 后若变成 CRLF，会导致 bad interpreter、Dockerfile 指令解析失败、清单字段异常。
 .gitattributes text eol=lf
 *.sh text eol=lf
+Dockerfile text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
