@@ -1,13 +1,16 @@
 # dev：本机 IDEA / 本地运行
-# 目标：不依赖内网 Nacos 也能启动；Nacos 配置可读则读、读不到就跳过。
+# 微服务本地开发同样依赖 Nacos：强制读取 dev 配置并注册服务。
+# 凭据只由启动进程环境变量注入，禁止写入本文件或仓库：
+#   SPRING_CLOUD_NACOS_USERNAME / SPRING_CLOUD_NACOS_PASSWORD
 spring:
   config:
-    import: "optional:nacos:guoba-gateway-dev.yml?group=DEFAULT_GROUP"
+    import: "nacos:guoba-gateway-dev.yml?group=DEFAULT_GROUP"
   cloud:
     nacos:
       discovery:
-        enabled: false
-        register-enabled: false
+        enabled: true
+        register-enabled: true
+        # 本地容忍注册中心瞬时抖动；配置读取仍是强制的
         fail-fast: false
 
 logging:
