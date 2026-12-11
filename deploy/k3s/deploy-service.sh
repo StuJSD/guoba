@@ -1,0 +1,238 @@
+#!/usr/bin/env bash
+# OPS-20261210-001：guoba 单服务部署脚本（参数化版，取代 guoba-local-build.sh）
+# 在 k3s-server-1（192.168.1.61）以 root 运行：
+#   bash deploy-service.sh <service> [commit-sha]
+#   bash deploy-service.sh                      # 打印用法，退出码 2
+# 不传 SHA 时取 GitHub main 分支最新 commit。
+# 链路：拉源码 → 聚合构建 → kaniko 打镜像 → 推内网 Registry 2 → apply 清单 → health 验收
+# 约定：服务名 = services/<service>/ 目录名 = deploy/k3s/<service>.yaml 清单名 = 镜像名
+set -euo pipefail
+
+REPO="StuJSD/guoba"
+REGISTRY="192.168.1.61:30500"
+BASE_DIR="/mnt/guoba-data/build"
+KANIKO_IMAGE="gcr.m.daocloud.io/kaniko-project/executor:latest"
+MAVEN_IMAGE="docker.io/library/maven:3.9-eclipse-temurin-25"
+NODE="k3s-server-1"
+HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:30080/actuator/health}"
+MAVEN_GOALS="${MAVEN_GOALS:-clean package}"
+
+usage() {
+  cat >&2 <<'EOF'
+用法: bash deploy-service.sh <service> [commit-sha]
+
+  service      服务名，须同时满足：services/<service>/ 存在、deploy/k3s/<service>.yaml 存在、
+               镜像名 192.168.1.61:30500/<service> 可用
+  commit-sha   可选，commit SHA；本仓库为 SHA-256 格式（64 位），省略则取 GitHub main 最新
+
+示例:
+  bash deploy-service.sh gateway-minimal
+  bash deploy-service.sh gateway-minimal a06f60d190f1166fc56f58a78db7c8a56a4dbb591afdcfdccb6770c8eb6ccdd3
+
+环境变量（可选）:
+  HEALTH_URL   覆盖验收地址，默认 http://127.0.0.1:30080/actuator/health
+  MAVEN_GOALS  覆盖 Maven 目标，默认 "clean package"（含单元测试）
+EOF
+}
+
+if [ $# -lt 1 ] || [ -z "${1:-}" ]; then
+  usage
+  exit 2
+fi
+
+SERVICE="$1"
+if ! printf '%s' "$SERVICE" | grep -qE '^[a-z0-9][a-z0-9-]*$'; then
+  echo "非法服务名: ${SERVICE}（只允许小写字母、数字、连字符，且不以连字符开头）" >&2
+  exit 2
+fi
+
+if [ $# -ge 2 ] && [ -n "${2:-}" ]; then
+  SHA="$2"
+else
+  SHA="$(curl -fsSL --connect-timeout 10 --retry 5 --retry-all-errors --retry-delay 3 --max-time 60 \
+    "https://api.github.com/repos/${REPO}/commits/main" | grep -m1 '"sha":' | cut -d '"' -f4)"
+fi
+# 仓库为 SHA-256 对象格式，commit SHA 为 64 位；兼容 40 位的 SHA-1 仓库
+if ! printf '%s' "$SHA" | grep -qE '^([0-9a-f]{40}|[0-9a-f]{64})$'; then
+  echo "非法 commit SHA（需 40 位或 64 位十六进制，本仓库为 64 位）: ${SHA}" >&2
+  exit 2
+fi
+
+SHORT="${SHA:0:12}"
+TAG="sha-${SHA}"
+IMAGE="${REGISTRY}/${SERVICE}:${TAG}"
+SRC_DIR="${BASE_DIR}/src-${SHORT}"
+BUILD_POD="guoba-build-${SERVICE}-${SHORT}"
+IMAGE_POD="guoba-image-${SERVICE}-${SHORT}"
+MANIFEST_REL="deploy/k3s/${SERVICE}.yaml"
+
+echo "[1/6] source ${REPO}@${SHA} service=${SERVICE}"
+mkdir -p "$BASE_DIR"
+curl -fsSL --connect-timeout 10 --retry 5 --retry-all-errors --retry-delay 3 --max-time 300 \
+  "https://codeload.github.com/${REPO}/tar.gz/${SHA}" -o "${BASE_DIR}/src-${SHORT}.tar.gz"
+rm -rf "$SRC_DIR"
+mkdir -p "$SRC_DIR"
+tar -xzf "${BASE_DIR}/src-${SHORT}.tar.gz" -C "$SRC_DIR" --strip-components=1
+chmod -R a+rX "$SRC_DIR"
+
+# 服务目录与部署清单在编译前先校验，避免白跑一轮构建
+if [ ! -d "$SRC_DIR/services/${SERVICE}" ]; then
+  echo "服务目录不存在: services/${SERVICE}（该 commit 里没有这个服务）" >&2
+  exit 2
+fi
+if [ ! -f "$SRC_DIR/${MANIFEST_REL}" ]; then
+  echo "部署清单不存在: ${MANIFEST_REL}（服务未登记部署清单）" >&2
+  exit 2
+fi
+
+# 聚合构建：优先用 services/pom.xml 作 reactor 根，依赖模块由 -am 一并构建；
+# 旧 commit（根 POM 尚未下移）回退到单模块构建。
+if [ -f "$SRC_DIR/services/pom.xml" ]; then
+  MVN_CMD="mvn -B -ntp -f services/pom.xml -pl ${SERVICE} -am ${MAVEN_GOALS}"
+  echo "       build mode=aggregate (services/pom.xml -pl ${SERVICE} -am)"
+else
+  MVN_CMD="mvn -B -ntp -f services/${SERVICE}/pom.xml ${MAVEN_GOALS}"
+  echo "       build mode=single-module (services/${SERVICE}/pom.xml)"
+fi
+
+echo "[2/6] maven build (cpu<=1.5, mem<=1500Mi)"
+kubectl delete pod "$BUILD_POD" --ignore-not-found=true >/dev/null
+kubectl apply -f - <<EOF
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ${BUILD_POD}
+  namespace: default
+  labels:
+    app: guoba-build
+spec:
+  restartPolicy: Never
+  nodeSelector:
+    kubernetes.io/hostname: ${NODE}
+  containers:
+    - name: maven
+      image: ${MAVEN_IMAGE}
+      imagePullPolicy: IfNotPresent
+      command: ["sh", "-c"]
+      args: ["cd /work && ${MVN_CMD}"]
+      env:
+        - name: MAVEN_OPTS
+          value: "-Xmx900m -XX:MaxMetaspaceSize=320m"
+      resources:
+        requests:
+          cpu: 200m
+          memory: 1Gi
+        limits:
+          cpu: 1500m
+          memory: 1500Mi
+      volumeMounts:
+        - name: src
+          mountPath: /work
+  volumes:
+    - name: src
+      hostPath:
+        path: ${SRC_DIR}
+        type: Directory
+EOF
+for _ in $(seq 1 300); do
+  phase="$(kubectl get pod "$BUILD_POD" -o jsonpath='{.status.phase}' 2>/dev/null || true)"
+  case "$phase" in
+    Succeeded) break ;;
+    Failed) kubectl logs "$BUILD_POD" --tail=200 || true; echo "maven build failed" >&2; exit 1 ;;
+  esac
+  sleep 2
+done
+if [ "$phase" != "Succeeded" ]; then echo "maven build timeout: ${phase}" >&2; exit 1; fi
+kubectl logs "$BUILD_POD" > "${BASE_DIR}/build-${SERVICE}-${SHORT}.log" 2>&1 || true
+tail -12 "${BASE_DIR}/build-${SERVICE}-${SHORT}.log"
+
+JAR="$(find "$SRC_DIR/services/${SERVICE}/target" -maxdepth 1 -type f -name '*.jar' \
+  ! -name '*-sources.jar' ! -name '*-javadoc.jar' 2>/dev/null | head -1)"
+if [ -z "$JAR" ] || [ ! -s "$JAR" ]; then
+  echo "未找到构建产物: services/${SERVICE}/target/*.jar" >&2
+  exit 1
+fi
+echo "       jar=$(basename "$JAR") size=$(stat -c%s "$JAR")"
+
+echo "[3/6] kaniko build + push ${IMAGE}"
+kubectl delete pod "$IMAGE_POD" --ignore-not-found=true >/dev/null
+kubectl apply -f - <<EOF
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ${IMAGE_POD}
+  namespace: default
+  labels:
+    app: guoba-image-build
+spec:
+  restartPolicy: Never
+  nodeSelector:
+    kubernetes.io/hostname: ${NODE}
+  containers:
+    - name: kaniko
+      image: ${KANIKO_IMAGE}
+      imagePullPolicy: IfNotPresent
+      args:
+        - --context=dir:///work/services/${SERVICE}
+        - --dockerfile=Dockerfile
+        - --destination=${IMAGE}
+        - --registry-mirror=docker.m.daocloud.io
+        - --skip-default-registry-fallback
+        - --insecure
+        - --insecure-registry=${REGISTRY}
+        - --cache=false
+        - --compressed-caching=false
+        - --single-snapshot
+      resources:
+        requests:
+          cpu: 200m
+          memory: 512Mi
+        limits:
+          cpu: 1000m
+          memory: 1200Mi
+      volumeMounts:
+        - name: src
+          mountPath: /work
+  volumes:
+    - name: src
+      hostPath:
+        path: ${SRC_DIR}
+        type: Directory
+EOF
+for _ in $(seq 1 900); do
+  phase="$(kubectl get pod "$IMAGE_POD" -o jsonpath='{.status.phase}' 2>/dev/null || true)"
+  case "$phase" in
+    Succeeded) break ;;
+    Failed) kubectl logs "$IMAGE_POD" --tail=200 || true; echo "image build/push failed" >&2; exit 1 ;;
+  esac
+  sleep 2
+done
+if [ "$phase" != "Succeeded" ]; then echo "image build timeout: ${phase}" >&2; exit 1; fi
+kubectl logs "$IMAGE_POD" > "${BASE_DIR}/image-${SERVICE}-${SHORT}.log" 2>&1 || true
+grep -E "Pushing|pushed|mounted|ERROR" "${BASE_DIR}/image-${SERVICE}-${SHORT}.log" | tail -12 || true
+
+echo "[4/6] verify registry manifest"
+curl -fsS -H 'Accept: application/vnd.oci.image.manifest.v1+json,application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.v2+json' \
+  "http://${REGISTRY}/v2/${SERVICE}/manifests/${TAG}" -o /dev/null
+echo "manifest OK: ${IMAGE}"
+
+echo "[5/6] deploy ${IMAGE}"
+sed "s|^[[:space:]]*image: .*|          image: ${IMAGE}|" \
+  "$SRC_DIR/${MANIFEST_REL}" > "${BASE_DIR}/${SERVICE}-${SHORT}.yaml"
+grep -n 'image:' "${BASE_DIR}/${SERVICE}-${SHORT}.yaml"
+kubectl apply -f "${BASE_DIR}/${SERVICE}-${SHORT}.yaml"
+kubectl rollout status "deployment/${SERVICE}" --timeout=240s
+
+echo "[6/6] health check ${HEALTH_URL}"
+HEALTH_BODY="/tmp/guoba-health-${SERVICE}"
+for _ in $(seq 1 30); do
+  code="$(curl -sS -o "$HEALTH_BODY" -w '%{http_code}' --max-time 5 "$HEALTH_URL" || true)"
+  body="$(cat "$HEALTH_BODY" 2>/dev/null || true)"
+  if [ "$code" = "200" ] && echo "$body" | grep -q '"status":"UP"'; then break; fi
+  sleep 2
+done
+echo "http_code=${code} body=${body}"
+[ "$code" = "200" ] && echo "$body" | grep -q '"status":"UP"'
+
+printf '%s %s %s %s OK\n' "$(date -Is)" "$SERVICE" "$SHA" "$IMAGE" >> "${BASE_DIR}/deploy.log"
+echo "DONE service=${SERVICE} image=${IMAGE} sha=${SHA}"

@@ -8,7 +8,7 @@
         <groupId>guoba</groupId>
         <artifactId>guoba-root</artifactId>
         <version>0.0.1-SNAPSHOT</version>
-        <relativePath>../../pom.xml</relativePath>
+        <relativePath>../pom.xml</relativePath>
     </parent>
 
     <artifactId>gateway-minimal</artifactId>
