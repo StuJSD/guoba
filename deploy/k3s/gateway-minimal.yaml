@@ -19,6 +19,20 @@ spec:
         - name: gateway-minimal
           image: 192.168.1.61:30500/gateway-minimal:sha-1e82310fc0e20e31c89943607e76fde2f9a8ca49d07fb6c9770d8fd559d9b4f1
           imagePullPolicy: IfNotPresent
+          # 部署默认走 test profile；dev profile 留在 IDEA 本机使用。
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: test
+            - name: SPRING_CLOUD_NACOS_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: nacos-credential
+                  key: NACOS_ADMIN_USER
+            - name: SPRING_CLOUD_NACOS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: nacos-credential
+                  key: NACOS_ADMIN_PASSWORD
           ports:
             - name: http
               containerPort: 8080

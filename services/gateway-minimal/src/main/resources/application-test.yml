@@ -1,0 +1,15 @@
+# test：k3s 测试环境（部署默认 profile）
+# 目标：强制读取 Nacos 配置并注册服务；Nacos 连不上或凭据错就启动失败，避免“假成功”。
+spring:
+  config:
+    import: "nacos:guoba-gateway-test.yml?group=DEFAULT_GROUP"
+  cloud:
+    nacos:
+      discovery:
+        enabled: true
+        register-enabled: true
+        fail-fast: true
+
+logging:
+  file:
+    name: logs/gateway-test.log

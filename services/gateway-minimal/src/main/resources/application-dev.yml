@@ -1,0 +1,15 @@
+# dev：本机 IDEA / 本地运行
+# 目标：不依赖内网 Nacos 也能启动；Nacos 配置可读则读、读不到就跳过。
+spring:
+  config:
+    import: "optional:nacos:guoba-gateway-dev.yml?group=DEFAULT_GROUP"
+  cloud:
+    nacos:
+      discovery:
+        enabled: false
+        register-enabled: false
+        fail-fast: false
+
+logging:
+  file:
+    name: logs/gateway-dev.log
