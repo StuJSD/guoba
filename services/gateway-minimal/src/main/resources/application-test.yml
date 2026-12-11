@@ -6,9 +6,12 @@ spring:
   cloud:
     nacos:
       discovery:
+        namespace: guoba-test
         enabled: true
         register-enabled: true
         fail-fast: true
+      config:
+        namespace: guoba-test
 
 logging:
   file:

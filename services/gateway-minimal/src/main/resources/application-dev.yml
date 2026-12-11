@@ -8,10 +8,13 @@ spring:
   cloud:
     nacos:
       discovery:
+        namespace: guoba-dev
         enabled: true
         register-enabled: true
         # 本地容忍注册中心瞬时抖动；配置读取仍是强制的
         fail-fast: false
+      config:
+        namespace: guoba-dev
 
 logging:
   file:
