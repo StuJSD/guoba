@@ -6,6 +6,8 @@
 # 不传 SHA 时取 GitHub main 分支最新 commit。
 # 链路：拉源码 → 聚合构建 → kaniko 打镜像 → 推内网 Registry 2 → apply 清单 → health 验收
 # 约定：服务名 = services/<service>/ 目录名 = deploy/k3s/<service>.yaml 清单名 = 镜像名
+# 一次性构建用 batch/v1 Job（Pod 不支持 ttlSecondsAfterFinished）：Job 自带 TTL 回收，
+# 脚本任何退出路径再主动删一次，避免 Completed 构建对象在集群里堆积。
 set -euo pipefail
 
 REPO="StuJSD/guoba"
@@ -65,16 +67,20 @@ SHORT="${SHA:0:12}"
 TAG="sha-${SHA}"
 IMAGE="${REGISTRY}/${SERVICE}:${TAG}"
 SRC_DIR="${BASE_DIR}/src-${SHORT}"
-BUILD_POD="guoba-build-${SERVICE}-${SHORT}"
-IMAGE_POD="guoba-image-${SERVICE}-${SHORT}"
+BUILD_JOB="guoba-build-${SERVICE}-${SHORT}"
+IMAGE_JOB="guoba-image-${SERVICE}-${SHORT}"
 MANIFEST_REL="deploy/k3s/${SERVICE}.yaml"
 
-# 一次性构建 Pod 回收：正常/失败/超时退出都删本次两个 Pod；
-# ttlSecondsAfterFinished 为进程被强杀等极端情况兜底。
-cleanup_build_pods() {
-  kubectl delete pod "$BUILD_POD" "$IMAGE_POD" --ignore-not-found=true >/dev/null 2>&1 || true
+# 任何退出路径都删本次两个 Job（级联删其 Pod）；TTL 为进程被强杀等极端情况兜底
+cleanup_build_jobs() {
+  kubectl delete job "$BUILD_JOB" "$IMAGE_JOB" --ignore-not-found=true >/dev/null 2>&1 || true
 }
-trap cleanup_build_pods EXIT
+trap cleanup_build_jobs EXIT
+
+# Job 创建的 Pod 名带随机后缀，按 job-name label 取实际 Pod 名
+job_pod() {
+  kubectl get pods -l "job-name=$1" -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true
+}
 
 echo "[1/6] source ${REPO}@${SHA} service=${SERVICE}"
 mkdir -p "$BASE_DIR"
@@ -106,55 +112,67 @@ else
 fi
 
 echo "[2/6] maven build (cpu<=1.5, mem<=1500Mi)"
-kubectl delete pod "$BUILD_POD" --ignore-not-found=true >/dev/null
+kubectl delete job "$BUILD_JOB" --ignore-not-found=true >/dev/null 2>&1 || true
 kubectl apply -f - <<EOF
-apiVersion: v1
-kind: Pod
+apiVersion: batch/v1
+kind: Job
 metadata:
-  name: ${BUILD_POD}
+  name: ${BUILD_JOB}
   namespace: default
-  labels:
-    app: guoba-build
 spec:
-  restartPolicy: Never
   ttlSecondsAfterFinished: 3600
-  nodeSelector:
-    kubernetes.io/hostname: ${NODE}
-  containers:
-    - name: maven
-      image: ${MAVEN_IMAGE}
-      imagePullPolicy: IfNotPresent
-      command: ["sh", "-c"]
-      args: ["cd /work && ${MVN_CMD}"]
-      env:
-        - name: MAVEN_OPTS
-          value: "-Xmx900m -XX:MaxMetaspaceSize=320m"
-      resources:
-        requests:
-          cpu: 200m
-          memory: 1Gi
-        limits:
-          cpu: 1500m
-          memory: 1500Mi
-      volumeMounts:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app: guoba-build
+    spec:
+      restartPolicy: Never
+      nodeSelector:
+        kubernetes.io/hostname: ${NODE}
+      containers:
+        - name: maven
+          image: ${MAVEN_IMAGE}
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c"]
+          args: ["cd /work && ${MVN_CMD}"]
+          env:
+            - name: MAVEN_OPTS
+              value: "-Xmx900m -XX:MaxMetaspaceSize=320m"
+          resources:
+            requests:
+              cpu: 200m
+              memory: 1Gi
+            limits:
+              cpu: 1500m
+              memory: 1500Mi
+          volumeMounts:
+            - name: src
+              mountPath: /work
+      volumes:
         - name: src
-          mountPath: /work
-  volumes:
-    - name: src
-      hostPath:
-        path: ${SRC_DIR}
-        type: Directory
+          hostPath:
+            path: ${SRC_DIR}
+            type: Directory
 EOF
 for _ in $(seq 1 300); do
-  phase="$(kubectl get pod "$BUILD_POD" -o jsonpath='{.status.phase}' 2>/dev/null || true)"
-  case "$phase" in
-    Succeeded) break ;;
-    Failed) kubectl logs "$BUILD_POD" --tail=200 || true; echo "maven build failed" >&2; exit 1 ;;
-  esac
+  succeeded="$(kubectl get job "$BUILD_JOB" -o jsonpath='{.status.succeeded}' 2>/dev/null || true)"
+  failed="$(kubectl get job "$BUILD_JOB" -o jsonpath='{.status.failed}' 2>/dev/null || true)"
+  if [ "$succeeded" = "1" ]; then break; fi
+  if [ "${failed:-0}" -ge 1 ] 2>/dev/null; then
+    pod="$(job_pod "$BUILD_JOB")"
+    if [ -n "$pod" ]; then kubectl logs "$pod" --tail=200 || true; fi
+    echo "maven build failed" >&2
+    exit 1
+  fi
   sleep 2
 done
-if [ "$phase" != "Succeeded" ]; then echo "maven build timeout: ${phase}" >&2; exit 1; fi
-kubectl logs "$BUILD_POD" > "${BASE_DIR}/build-${SERVICE}-${SHORT}.log" 2>&1 || true
+if [ "$succeeded" != "1" ]; then
+  echo "maven build timeout: succeeded=${succeeded} failed=${failed}" >&2
+  exit 1
+fi
+pod="$(job_pod "$BUILD_JOB")"
+kubectl logs "$pod" > "${BASE_DIR}/build-${SERVICE}-${SHORT}.log" 2>&1 || true
 tail -12 "${BASE_DIR}/build-${SERVICE}-${SHORT}.log"
 
 JAR="$(find "$SRC_DIR/services/${SERVICE}/target" -maxdepth 1 -type f -name '*.jar' \
@@ -166,61 +184,73 @@ fi
 echo "       jar=$(basename "$JAR") size=$(stat -c%s "$JAR")"
 
 echo "[3/6] kaniko build + push ${IMAGE}"
-kubectl delete pod "$IMAGE_POD" --ignore-not-found=true >/dev/null
+kubectl delete job "$IMAGE_JOB" --ignore-not-found=true >/dev/null 2>&1 || true
 kubectl apply -f - <<EOF
-apiVersion: v1
-kind: Pod
+apiVersion: batch/v1
+kind: Job
 metadata:
-  name: ${IMAGE_POD}
+  name: ${IMAGE_JOB}
   namespace: default
-  labels:
-    app: guoba-image-build
 spec:
-  restartPolicy: Never
   ttlSecondsAfterFinished: 3600
-  nodeSelector:
-    kubernetes.io/hostname: ${NODE}
-  containers:
-    - name: kaniko
-      image: ${KANIKO_IMAGE}
-      imagePullPolicy: IfNotPresent
-      args:
-        - --context=dir:///work/services/${SERVICE}
-        - --dockerfile=Dockerfile
-        - --destination=${IMAGE}
-        - --registry-mirror=docker.m.daocloud.io
-        - --skip-default-registry-fallback
-        - --insecure
-        - --insecure-registry=${REGISTRY}
-        - --cache=false
-        - --compressed-caching=false
-        - --single-snapshot
-      resources:
-        requests:
-          cpu: 200m
-          memory: 512Mi
-        limits:
-          cpu: 1000m
-          memory: 1200Mi
-      volumeMounts:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app: guoba-image-build
+    spec:
+      restartPolicy: Never
+      nodeSelector:
+        kubernetes.io/hostname: ${NODE}
+      containers:
+        - name: kaniko
+          image: ${KANIKO_IMAGE}
+          imagePullPolicy: IfNotPresent
+          args:
+            - --context=dir:///work/services/${SERVICE}
+            - --dockerfile=Dockerfile
+            - --destination=${IMAGE}
+            - --registry-mirror=docker.m.daocloud.io
+            - --skip-default-registry-fallback
+            - --insecure
+            - --insecure-registry=${REGISTRY}
+            - --cache=false
+            - --compressed-caching=false
+            - --single-snapshot
+          resources:
+            requests:
+              cpu: 200m
+              memory: 512Mi
+            limits:
+              cpu: 1000m
+              memory: 1200Mi
+          volumeMounts:
+            - name: src
+              mountPath: /work
+      volumes:
         - name: src
-          mountPath: /work
-  volumes:
-    - name: src
-      hostPath:
-        path: ${SRC_DIR}
-        type: Directory
+          hostPath:
+            path: ${SRC_DIR}
+            type: Directory
 EOF
 for _ in $(seq 1 900); do
-  phase="$(kubectl get pod "$IMAGE_POD" -o jsonpath='{.status.phase}' 2>/dev/null || true)"
-  case "$phase" in
-    Succeeded) break ;;
-    Failed) kubectl logs "$IMAGE_POD" --tail=200 || true; echo "image build/push failed" >&2; exit 1 ;;
-  esac
+  succeeded="$(kubectl get job "$IMAGE_JOB" -o jsonpath='{.status.succeeded}' 2>/dev/null || true)"
+  failed="$(kubectl get job "$IMAGE_JOB" -o jsonpath='{.status.failed}' 2>/dev/null || true)"
+  if [ "$succeeded" = "1" ]; then break; fi
+  if [ "${failed:-0}" -ge 1 ] 2>/dev/null; then
+    pod="$(job_pod "$IMAGE_JOB")"
+    if [ -n "$pod" ]; then kubectl logs "$pod" --tail=200 || true; fi
+    echo "image build/push failed" >&2
+    exit 1
+  fi
   sleep 2
 done
-if [ "$phase" != "Succeeded" ]; then echo "image build timeout: ${phase}" >&2; exit 1; fi
-kubectl logs "$IMAGE_POD" > "${BASE_DIR}/image-${SERVICE}-${SHORT}.log" 2>&1 || true
+if [ "$succeeded" != "1" ]; then
+  echo "image build timeout: succeeded=${succeeded} failed=${failed}" >&2
+  exit 1
+fi
+pod="$(job_pod "$IMAGE_JOB")"
+kubectl logs "$pod" > "${BASE_DIR}/image-${SERVICE}-${SHORT}.log" 2>&1 || true
 grep -E "Pushing|pushed|mounted|ERROR" "${BASE_DIR}/image-${SERVICE}-${SHORT}.log" | tail -12 || true
 
 echo "[4/6] verify registry manifest"
