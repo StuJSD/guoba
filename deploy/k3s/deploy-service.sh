@@ -49,8 +49,11 @@ fi
 if [ $# -ge 2 ] && [ -n "${2:-}" ]; then
   SHA="$2"
 else
-  SHA="$(curl -fsSL --connect-timeout 10 --retry 5 --retry-all-errors --retry-delay 3 --max-time 60 \
-    "https://api.github.com/repos/${REPO}/commits/main" | grep -m1 '"sha":' | cut -d '"' -f4)"
+  # 先落盘再解析：grep -m1 会提前关管道，curl 写管道时会报 (23) 并在 pipefail 下让整条失败
+  COMMIT_JSON="${BASE_DIR}/latest-commit.json"
+  curl -fsSL --connect-timeout 10 --retry 5 --retry-all-errors --retry-delay 3 --max-time 60 \
+    "https://api.github.com/repos/${REPO}/commits/main" -o "$COMMIT_JSON"
+  SHA="$(grep -m1 '"sha":' "$COMMIT_JSON" | cut -d '"' -f4)"
 fi
 # 仓库为 SHA-256 对象格式，commit SHA 为 64 位；兼容 40 位的 SHA-1 仓库
 if ! printf '%s' "$SHA" | grep -qE '^([0-9a-f]{40}|[0-9a-f]{64})$'; then
