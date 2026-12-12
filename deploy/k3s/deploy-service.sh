@@ -69,6 +69,13 @@ BUILD_POD="guoba-build-${SERVICE}-${SHORT}"
 IMAGE_POD="guoba-image-${SERVICE}-${SHORT}"
 MANIFEST_REL="deploy/k3s/${SERVICE}.yaml"
 
+# 一次性构建 Pod 回收：正常/失败/超时退出都删本次两个 Pod；
+# ttlSecondsAfterFinished 为进程被强杀等极端情况兜底。
+cleanup_build_pods() {
+  kubectl delete pod "$BUILD_POD" "$IMAGE_POD" --ignore-not-found=true >/dev/null 2>&1 || true
+}
+trap cleanup_build_pods EXIT
+
 echo "[1/6] source ${REPO}@${SHA} service=${SERVICE}"
 mkdir -p "$BASE_DIR"
 curl -fsSL --connect-timeout 10 --retry 5 --retry-all-errors --retry-delay 3 --max-time 300 \
@@ -110,6 +117,7 @@ metadata:
     app: guoba-build
 spec:
   restartPolicy: Never
+  ttlSecondsAfterFinished: 3600
   nodeSelector:
     kubernetes.io/hostname: ${NODE}
   containers:
@@ -169,6 +177,7 @@ metadata:
     app: guoba-image-build
 spec:
   restartPolicy: Never
+  ttlSecondsAfterFinished: 3600
   nodeSelector:
     kubernetes.io/hostname: ${NODE}
   containers:
