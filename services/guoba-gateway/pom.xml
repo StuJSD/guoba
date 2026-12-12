@@ -11,7 +11,7 @@
         <relativePath>../pom.xml</relativePath>
     </parent>
 
-    <artifactId>gateway-minimal</artifactId>
+    <artifactId>guoba-gateway</artifactId>
     <name>gateway-minimal</name>
     <description>guoba M4 migrated minimal gateway baseline with Nacos discovery and config starters</description>
 
@@ -23,6 +23,17 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <!-- 日志关联：生成 W3C trace_id/span_id 并写入 MDC，供结构化日志采集。
+             Boot 4 将 tracing 自动配置拆到独立模块，只加 bridge 不会创建 Tracer bean，
+             traceId 静默为空；两个依赖缺一不可，版本均由 Boot BOM 管理。 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-micrometer-tracing-opentelemetry</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-tracing-bridge-otel</artifactId>
         </dependency>
         <!-- M4 注册/配置中心适配：版本由根 POM 的 SCA BOM 管理，禁止内联 version -->
         <dependency>

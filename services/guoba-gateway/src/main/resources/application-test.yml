@@ -16,3 +16,7 @@ spring:
 logging:
   file:
     name: logs/gateway-test.log
+  # test 落盘 JSON 供 ELK 采集；console 保持默认纯文本，kubectl logs 仍可读
+  structured:
+    format:
+      file: ecs

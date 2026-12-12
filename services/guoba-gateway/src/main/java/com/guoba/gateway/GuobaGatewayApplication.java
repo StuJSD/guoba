@@ -1,12 +1,12 @@
-package guoba.gateway.minimal;
+package com.guoba.gateway;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-public class GatewayMinimalApplication {
+public class GuobaGatewayApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(GatewayMinimalApplication.class, args);
+        SpringApplication.run(GuobaGatewayApplication.class, args);
     }
 }

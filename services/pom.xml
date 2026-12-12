@@ -21,7 +21,7 @@
 
     <modules>
         <module>guoba-common</module>
-        <module>gateway-minimal</module>
+        <module>guoba-gateway</module>
         <!-- <module>product</module> -->
         <!-- <module>order</module> -->
     </modules>

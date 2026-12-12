@@ -27,12 +27,21 @@ spring:
         namespace: public
         username: ${SPRING_CLOUD_NACOS_USERNAME:}
         password: ${SPRING_CLOUD_NACOS_PASSWORD:}
+  mvc:
+    servlet:
+      path: /api
 
 management:
   endpoints:
     web:
       exposure:
         include: health,info
+  tracing:
+    # Boot 4 默认关闭 tracing；不显式开启时采样率配置无效，MDC 中无 traceId
+    enabled: true
+    sampling:
+      # 日志关联阶段全量采样，保证每次请求都有 trace_id
+      probability: 1.0
 
 logging:
   level:
