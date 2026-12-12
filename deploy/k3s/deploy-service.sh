@@ -75,7 +75,13 @@ MANIFEST_REL="deploy/k3s/${SERVICE}.yaml"
 cleanup_build_jobs() {
   kubectl delete job "$BUILD_JOB" "$IMAGE_JOB" --ignore-not-found=true >/dev/null 2>&1 || true
 }
+on_terminate() {
+  cleanup_build_jobs
+  exit 143
+}
 trap cleanup_build_jobs EXIT
+# SSH 断开/手动中断时 bash 默认不触发 EXIT trap，需显式捕获
+trap on_terminate HUP INT TERM
 
 # Job 创建的 Pod 名带随机后缀，按 job-name label 取实际 Pod 名
 job_pod() {
@@ -135,7 +141,9 @@ spec:
           image: ${MAVEN_IMAGE}
           imagePullPolicy: IfNotPresent
           command: ["sh", "-c"]
-          args: ["cd /work && ${MVN_CMD}"]
+          # 完成标记写在 hostPath 上：Job 对象可能被 TTL 回收，标记文件仍在；
+          # 且标记只在整条 mvn 命令（含 spring-boot:repackage）成功后才写，避免抓到半成品 jar。
+          args: ["cd /work && ${MVN_CMD} && echo OK > /work/.guoba-build-ok"]
           env:
             - name: MAVEN_OPTS
               value: "-Xmx900m -XX:MaxMetaspaceSize=320m"
@@ -155,10 +163,13 @@ spec:
             path: ${SRC_DIR}
             type: Directory
 EOF
+# 判成功看 Job 完成标记（写在 hostPath 上，只在 mvn 整条命令成功后生成），
+# 不抓半成品 jar；Job 对象状态仅用于快速判失败。
+BUILD_MARK="${SRC_DIR}/.guoba-build-ok"
+rm -f "$BUILD_MARK"
 for _ in $(seq 1 300); do
-  succeeded="$(kubectl get job "$BUILD_JOB" -o jsonpath='{.status.succeeded}' 2>/dev/null || true)"
+  if [ -f "$BUILD_MARK" ]; then break; fi
   failed="$(kubectl get job "$BUILD_JOB" -o jsonpath='{.status.failed}' 2>/dev/null || true)"
-  if [ "$succeeded" = "1" ]; then break; fi
   if [ "${failed:-0}" -ge 1 ] 2>/dev/null; then
     pod="$(job_pod "$BUILD_JOB")"
     if [ -n "$pod" ]; then kubectl logs "$pod" --tail=200 || true; fi
@@ -167,16 +178,15 @@ for _ in $(seq 1 300); do
   fi
   sleep 2
 done
-if [ "$succeeded" != "1" ]; then
-  echo "maven build timeout: succeeded=${succeeded} failed=${failed}" >&2
+if [ ! -f "$BUILD_MARK" ]; then
+  echo "maven build timeout: 未找到完成标记 ${BUILD_MARK}" >&2
   exit 1
 fi
 pod="$(job_pod "$BUILD_JOB")"
-kubectl logs "$pod" > "${BASE_DIR}/build-${SERVICE}-${SHORT}.log" 2>&1 || true
-tail -12 "${BASE_DIR}/build-${SERVICE}-${SHORT}.log"
-
+if [ -n "$pod" ]; then kubectl logs "$pod" > "${BASE_DIR}/build-${SERVICE}-${SHORT}.log" 2>&1 || true; fi
+tail -12 "${BASE_DIR}/build-${SERVICE}-${SHORT}.log" 2>/dev/null || true
 JAR="$(find "$SRC_DIR/services/${SERVICE}/target" -maxdepth 1 -type f -name '*.jar' \
-  ! -name '*-sources.jar' ! -name '*-javadoc.jar' 2>/dev/null | head -1)"
+  ! -name '*-sources.jar' ! -name '*-javadoc.jar' 2>/dev/null | tail -1 || true)"
 if [ -z "$JAR" ] || [ ! -s "$JAR" ]; then
   echo "未找到构建产物: services/${SERVICE}/target/*.jar" >&2
   exit 1
@@ -233,10 +243,13 @@ spec:
             path: ${SRC_DIR}
             type: Directory
 EOF
+# 判成功看实际产物（registry manifest）——Job 对象可能被回收，轮询其状态会读空死等
 for _ in $(seq 1 900); do
-  succeeded="$(kubectl get job "$IMAGE_JOB" -o jsonpath='{.status.succeeded}' 2>/dev/null || true)"
+  if curl -fsS -H 'Accept: application/vnd.oci.image.manifest.v1+json,application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.v2+json' \
+      "http://${REGISTRY}/v2/${SERVICE}/manifests/${TAG}" -o /dev/null 2>/dev/null; then
+    break
+  fi
   failed="$(kubectl get job "$IMAGE_JOB" -o jsonpath='{.status.failed}' 2>/dev/null || true)"
-  if [ "$succeeded" = "1" ]; then break; fi
   if [ "${failed:-0}" -ge 1 ] 2>/dev/null; then
     pod="$(job_pod "$IMAGE_JOB")"
     if [ -n "$pod" ]; then kubectl logs "$pod" --tail=200 || true; fi
@@ -245,18 +258,13 @@ for _ in $(seq 1 900); do
   fi
   sleep 2
 done
-if [ "$succeeded" != "1" ]; then
-  echo "image build timeout: succeeded=${succeeded} failed=${failed}" >&2
-  exit 1
-fi
-pod="$(job_pod "$IMAGE_JOB")"
-kubectl logs "$pod" > "${BASE_DIR}/image-${SERVICE}-${SHORT}.log" 2>&1 || true
-grep -E "Pushing|pushed|mounted|ERROR" "${BASE_DIR}/image-${SERVICE}-${SHORT}.log" | tail -12 || true
-
-echo "[4/6] verify registry manifest"
 curl -fsS -H 'Accept: application/vnd.oci.image.manifest.v1+json,application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.v2+json' \
-  "http://${REGISTRY}/v2/${SERVICE}/manifests/${TAG}" -o /dev/null
-echo "manifest OK: ${IMAGE}"
+  "http://${REGISTRY}/v2/${SERVICE}/manifests/${TAG}" -o /dev/null || { echo "image build timeout: registry 无 ${TAG} manifest" >&2; exit 1; }
+pod="$(job_pod "$IMAGE_JOB")"
+if [ -n "$pod" ]; then kubectl logs "$pod" > "${BASE_DIR}/image-${SERVICE}-${SHORT}.log" 2>&1 || true; fi
+grep -E "Pushing|pushed|mounted|ERROR" "${BASE_DIR}/image-${SERVICE}-${SHORT}.log" 2>/dev/null | tail -12 || true
+
+echo "[4/6] verify registry manifest OK: ${IMAGE}"
 
 echo "[5/6] deploy ${IMAGE}"
 sed "s|^[[:space:]]*image: .*|          image: ${IMAGE}|" \
