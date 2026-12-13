@@ -34,3 +34,4 @@ application-local.yml
 
 # WorkBuddy 会话与记忆数据（本地工作数据，非交付物）
 .workbuddy/
+logs/
