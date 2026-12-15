@@ -1,18 +1,17 @@
-<script lang="ts">
-import { defineComponent } from 'vue'
+<script setup lang="ts">
+import { useRoute } from 'vue-router'
+import GlobalLoading from '@/components/common/GlobalLoading.vue'
+import GlobalToast from '@/components/common/GlobalToast.vue'
+import TabBar from '@/components/common/TabBar.vue'
 
-export default defineComponent({
-  onLaunch() {
-    // 占位：会话恢复 / 全局初始化（本轮不做业务实现）
-  },
-  onShow() {},
-  onHide() {},
-})
+const route = useRoute()
 </script>
 
 <template>
-  <!-- GlobalToast / GlobalLoading 全局挂载点占位（本轮不做视觉实现） -->
-  <slot />
+  <GlobalToast />
+  <GlobalLoading />
+  <RouterView />
+  <TabBar v-if="route.meta.tabBar === true" />
 </template>
 
 <style lang="scss">

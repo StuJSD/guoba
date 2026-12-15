@@ -1,8 +1,30 @@
-import { defineConfig } from 'vite'
-import uni from '@dcloudio/vite-plugin-uni'
+import { fileURLToPath, URL } from 'node:url'
+import { defineConfig, loadEnv } from 'vite'
+import vue from '@vitejs/plugin-vue'
 
-// 编译器版本由 package.json 中固定的 @dcloudio/* 版本（vue3 dist-tag 快照）
-// 与 @dcloudio/uvm 共同锁定；升级须走 uvm 并留存记录。
-export default defineConfig({
-  plugins: [uni()],
+// ADR-0033：纯 Vue + Vite，产物走 Vite 默认 dist/；/api 交同源 Nginx 反代到 Gateway。
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, '.', '')
+  const proxyTarget = env.VITE_PROXY_TARGET || 'http://127.0.0.1:30080'
+
+  return {
+    base: '/',
+    plugins: [vue()],
+    resolve: {
+      alias: {
+        '@': fileURLToPath(new URL('./src', import.meta.url)),
+      },
+    },
+    server: {
+      proxy: {
+        '/api': {
+          target: proxyTarget,
+          changeOrigin: true,
+        },
+      },
+    },
+    build: {
+      outDir: 'dist',
+    },
+  }
 })

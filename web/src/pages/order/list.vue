@@ -3,7 +3,7 @@
 </script>
 
 <template>
-  <view class="guoba-page">
-    <text>P-08 订单列表（占位）</text>
-  </view>
+  <div class="guoba-page">
+    <span>P-08 订单列表（占位）</span>
+  </div>
 </template>

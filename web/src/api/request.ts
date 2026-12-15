@@ -17,12 +17,19 @@ let sessionRedirecting = false
 /** 游客购物车合并钩子；由 main.ts 注入 cart store 实现。 */
 let guestCartMergeHook: (() => Promise<void>) | null = null
 
+/** 会话失效跳转由 main.ts 注入 router.replace，避免 api 层与 router 循环依赖。 */
+let sessionExpiredRedirect: ((url: string) => Promise<unknown> | void) | null = null
+
 export function setGuestCartMergeHook(hook: () => Promise<void>): void {
   guestCartMergeHook = hook
 }
 
 export async function runGuestCartMergeHook(): Promise<void> {
   if (guestCartMergeHook) await guestCartMergeHook()
+}
+
+export function setSessionExpiredRedirect(redirect: (url: string) => Promise<unknown> | void): void {
+  sessionExpiredRedirect = redirect
 }
 
 export interface RequestOptions<TData = unknown> {
@@ -67,7 +74,9 @@ function appendQuery(url: string, params: RequestOptions['params']): string {
     .map((key) => {
       const value = params[key] as string | number | boolean | Array<string | number>
       if (Array.isArray(value)) {
-        return value.map((item) => `${encodeURIComponent(key)}=${encodeURIComponent(String(item))}`).join('&')
+        return value
+          .map((item) => `${encodeURIComponent(key)}=${encodeURIComponent(String(item))}`)
+          .join('&')
       }
       return `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`
     })
@@ -76,76 +85,80 @@ function appendQuery(url: string, params: RequestOptions['params']): string {
   return pairs ? `${url}${url.includes('?') ? '&' : '?'}${pairs}` : url
 }
 
-function handleSessionExpired(fromRoute: string, traceId: string): void {
-  if (sessionRedirecting || isLoginRoute()) return
+function handleSessionExpired(fromRoute: string, authFree: boolean, traceId: string): void {
+  void traceId // traceId 随 ApiError 透出，失败页可直接展示
+  if (sessionRedirecting || isLoginRoute() || authFree) return
   sessionRedirecting = true
   useUserStore().clearSession()
-  uni.redirectTo({
-    url: buildLoginUrl(fromRoute),
-    complete: () => {
-      sessionRedirecting = false
-    },
-  })
-  // 兜底：部分端 complete 不触发时也要解除模块级锁
-  setTimeout(() => {
+
+  const url = buildLoginUrl(fromRoute)
+  const release = (): void => {
     sessionRedirecting = false
-  }, 1500)
-  void traceId
+  }
+  if (sessionExpiredRedirect) {
+    void Promise.resolve(sessionExpiredRedirect(url)).finally(release)
+  } else if (typeof window !== 'undefined') {
+    window.location.href = url
+  }
+  // 兜底：路由跳转未 settle 时也要解除模块级锁
+  setTimeout(release, 1500)
 }
 
-export function request<T = unknown>(options: RequestOptions): Promise<T> {
+/** 统一请求封装：原生 fetch；六个 Header 中五个由客户端注入，X-Seller-Id 由网关覆盖。 */
+export async function request<T = unknown>(options: RequestOptions): Promise<T> {
   const method = (options.method || 'GET').toUpperCase() as RequestMethod
   const traceId = createTraceId()
   const url = `${API_BASE}${appendQuery(options.url, options.params)}`
   const orderStore = useOrderStore()
-  const withAuth = options.auth ?? !isAuthFree(options.url)
+  const authFree = isAuthFree(options.url)
+  const withAuth = options.auth ?? !authFree
   const withIdempotency = options.idempotent ?? method !== 'GET'
   const token = useUserStore().token
 
-  // 六个 Header 中的五个由客户端注入；X-Seller-Id 由网关覆盖注入，客户端不传。
   const header: Record<string, string> = {
     'X-Client-Type': 'web',
     'X-App-Version': APP_VERSION,
     'X-Trace-Id': traceId,
+    ...(method === 'GET' ? {} : { 'Content-Type': 'application/json' }),
     ...(withAuth && token ? { Authorization: `Bearer ${token}` } : {}),
     ...(withIdempotency
       ? { 'X-Idempotency-Key': options.idempotencyKey || orderStore.ensureIdempotencyKey() }
       : {}),
     ...(options.header || {}),
   }
+  // X-Seller-Id 必须由网关注入，客户端永不传递。
+  delete header['X-Seller-Id']
 
-  return new Promise<T>((resolve, reject) => {
-    uni.request({
-      url,
-      method: method as any,
-      data: options.data as Record<string, unknown> | undefined,
-      header,
-      success: (res) => {
-        const body = (res.data || {}) as ApiResult<T>
-        const responseTraceId = body.traceId || traceId
-        const statusCode = res.statusCode
-
-        if (statusCode === 401 || body.code === 401 || body.code === 40101) {
-          handleSessionExpired(currentRoute(), responseTraceId)
-          reject(new ApiError(body.message || '登录态已失效', body.code || statusCode, responseTraceId, statusCode))
-          return
-        }
-        if (statusCode < 200 || statusCode >= 300 || body.code !== 0) {
-          reject(
-            new ApiError(
-              body.message || `请求失败（HTTP ${statusCode}）`,
-              body.code || statusCode,
-              responseTraceId,
-              statusCode,
-            ),
-          )
-          return
-        }
-        resolve(body.data)
-      },
-      fail: (error) => {
-        reject(new ApiError(error.errMsg || '网络请求失败', -1, traceId))
-      },
+  let response: Response
+  try {
+    response = await fetch(url, {
+      method,
+      headers: header,
+      body: method === 'GET' ? undefined : JSON.stringify(options.data ?? {}),
     })
-  })
+  } catch {
+    throw new ApiError('网络请求失败', -1, traceId)
+  }
+
+  const body = (await response.json().catch(() => ({}))) as ApiResult<T>
+  const responseTraceId = body.traceId || traceId
+
+  if (response.status === 401 || body.code === 401 || body.code === 40101) {
+    handleSessionExpired(currentRoute(), authFree, responseTraceId)
+    throw new ApiError(
+      body.message || '登录态已失效',
+      body.code || response.status,
+      responseTraceId,
+      response.status,
+    )
+  }
+  if (!response.ok || body.code !== 0) {
+    throw new ApiError(
+      body.message || `请求失败（HTTP ${response.status}）`,
+      body.code || response.status,
+      responseTraceId,
+      response.status,
+    )
+  }
+  return body.data
 }
