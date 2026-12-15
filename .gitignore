@@ -13,8 +13,8 @@ desktop.ini
 target/
 *.class
 *.jar
-!.mvn/wrapper/maven-wrapper.jar
-.mvn/timing.properties
+!services/.mvn/wrapper/maven-wrapper.jar
+services/.mvn/timing.properties
 
 # Node.js
 node_modules/

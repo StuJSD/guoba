@@ -12,7 +12,7 @@
     </parent>
 
     <artifactId>guoba-gateway</artifactId>
-    <name>gateway-minimal</name>
+    <name>guoba-gateway</name>
     <description>guoba M4 migrated minimal gateway baseline with Nacos discovery and config starters</description>
 
     <dependencies>
