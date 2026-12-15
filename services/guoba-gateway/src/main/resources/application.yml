@@ -37,13 +37,25 @@ management:
       exposure:
         include: health,info
   tracing:
-    # Boot 4 默认关闭 tracing；不显式开启时采样率配置无效，MDC 中无 traceId
-    enabled: true
     sampling:
       # 日志关联阶段全量采样，保证每次请求都有 trace_id
       probability: 1.0
+    export:
+      # Boot 4 默认关闭 tracing；不显式开启时采样率配置无效，MDC 中无 traceId
+      enabled: true
 
 logging:
   level:
     root: INFO
     guoba: DEBUG
+    # 安全：nacos-client 3.1.1 会把凭据写进日志，这里收敛对应 logger。
+    # RpcClient：请求失败日志整体 toString 请求对象，headers 里是完整 accessToken（JWT），
+    #   拿到即可直接调用 Nacos 开放 API，必须关。
+    # HttpLoginProcessor：登录失败日志打印 username 明文与口令首尾两位。
+    # NamingClient：初始化参数日志（Nacos client key init properties）默认脱敏后仍会
+    #   暴露口令首尾字符；调到 WARN 即可不输出该 INFO，同时保留 WARN/ERROR。
+    # 关掉后不影响验收证据（Load config / register finished 由 NacosConfigService、
+    # NacosServiceRegistry 打出，不在这几个 logger 下）。
+    com.alibaba.nacos.common.remote.client.RpcClient: "OFF"
+    com.alibaba.nacos.client.auth.impl.process.HttpLoginProcessor: "OFF"
+    com.alibaba.nacos.client.naming: "WARN"

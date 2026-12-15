@@ -33,6 +33,19 @@
         <spring-cloud.version>2025.1.5</spring-cloud.version>
         <!-- 第 2 层：SCA 版本 -->
         <spring-cloud-alibaba.version>2025.1.0.0</spring-cloud-alibaba.version>
+        <!-- 安全基线覆盖：Boot 4.1.3 BOM 默认 opentelemetry 1.62.0，命中 CVE-2026-118259
+             （GHSA-ccrj-gw8r-854m，W3C tracestate 解析二次方 CPU 消耗），修复版本 1.67.0。
+             以属性整体抬高 OpenTelemetry 全家族版本，避免只提 opentelemetry-api 造成
+             api/sdk 版本错配；属"最低修复版本"口径，不追最新。
+             来源：OSV.dev 批量核查 88 个解析制品（logs/osv-scan.ps1），复扫结果 0 漏洞。 -->
+        <opentelemetry.version>1.67.0</opentelemetry.version>
+        <!-- 安全基线覆盖：Boot 4.1.3 BOM 默认 Tomcat 11.0.27 / Logback 1.5.38，
+             IDE 与 Sonatype 均标记为 Vulnerable Dependencies。Tomcat 11.0.28 未发布，
+             最低安全版本为 11.0.29；Logback 1.5 分支停在 1.5.38，1.6.5 起无已知 CVE，
+             取 Boot 4.2.0 BOM 已采用的 1.6.6。统一覆盖 BOM 属性，避免只提单个
+             artifact 造成 core/websocket、classic/core 版本错配。 -->
+        <tomcat.version>11.0.29</tomcat.version>
+        <logback.version>1.6.6</logback.version>
         <!-- Wrapper 插件版本 -->
         <guoba.maven-wrapper-plugin.version>3.3.4</guoba.maven-wrapper-plugin.version>
         <!-- 04-10 §10.3 仅版本占位、M4 不引入：gateway 5.0.5 / openfeign 5.0.4 /

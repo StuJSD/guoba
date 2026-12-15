@@ -13,8 +13,8 @@ desktop.ini
 target/
 *.class
 *.jar
-!.mvn/wrapper/maven-wrapper.jar
-.mvn/timing.properties
+!services/.mvn/wrapper/maven-wrapper.jar
+services/.mvn/timing.properties
 
 # Node.js
 node_modules/
@@ -34,3 +34,4 @@ application-local.yml
 
 # WorkBuddy 会话与记忆数据（本地工作数据，非交付物）
 .workbuddy/
+logs/
