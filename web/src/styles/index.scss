@@ -1,0 +1,24 @@
+// 全局基础样式（骨架）；页面视觉实现不在本轮范围。
+page,
+body {
+  margin: 0;
+  padding: 0;
+  background: #f7f8fa;
+  color: #1f2329;
+  font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+.guoba-page {
+  display: flex;
+  flex-direction: column;
+  max-width: 1200px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 0 16px 24px;
+}

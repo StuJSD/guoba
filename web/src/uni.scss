@@ -1,0 +1,23 @@
+// 全局 SCSS 变量：对齐 03-05 §4.2 色彩 token（草案）与 §4.4 间距栅格。
+// 一期仅 H5 构建期生效；三期迁移 uni-app x 时逐页替换为子集写法。
+$color-primary: #e8552d;
+$color-primary-hover: #c8431f;
+$color-success: #2e7d32;
+$color-warning: #b26a00;
+$color-danger: #d93026;
+$color-text: #1f2329;
+$color-text-secondary: #6b7280;
+$color-bg: #f7f8fa;
+$color-surface: #ffffff;
+$color-border: #e5e6eb;
+
+$space-1: 4px;
+$space-2: 8px;
+$space-3: 12px;
+$space-4: 16px;
+$space-6: 24px;
+$space-8: 32px;
+
+$radius-card: 12px;
+$radius-control: 8px;
+$content-max-width: 1200px;
