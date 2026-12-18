@@ -1,16 +1,15 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { login, logout, type LoginPayload, type LoginResult } from '@/api/auth'
-import { fetchProfile } from '@/api/user'
-import { runGuestCartMergeHook } from '@/api/request'
+import { fetchProfile, type UserProfile } from '@/api/user'
+import { useCartStore } from '@/stores/cart'
 import { getLocal, removeLocal, setLocal, STORAGE_KEYS } from '@/utils/storage'
 
 /** user：Token、会员信息、登录/退出、401 清理、登录守卫判定（03-04 §6.2）。 */
 export const useUserStore = defineStore('user', () => {
   const token = ref<string>(getLocal<string>(STORAGE_KEYS.token, ''))
   const memberId = ref<number | null>(null)
-  // 业务字段待 03-03 DTO 落盘后替换，本轮只保留挂载点
-  const profile = ref<unknown>(null)
+  const profile = ref<UserProfile | null>(null)
   const isLoggedIn = computed(() => !!token.value)
 
   function setSession(session: { token: string; memberId: number }): void {
@@ -29,8 +28,8 @@ export const useUserStore = defineStore('user', () => {
   async function signIn(payload: LoginPayload): Promise<LoginResult> {
     const result = await login(payload)
     setSession({ token: result.token, memberId: result.memberId })
-    // 登录成功触发游客购物车合并；合并失败保留本地副本（03-04 §5.3）
-    await runGuestCartMergeHook()
+    // 登录成功触发游客购物车合并；合并失败由 cart store 保留本地副本（03-04 §5.3）。
+    await useCartStore().mergeGuestCart()
     return result
   }
 
@@ -42,7 +41,7 @@ export const useUserStore = defineStore('user', () => {
     }
   }
 
-  async function loadProfile(): Promise<unknown> {
+  async function loadProfile(): Promise<UserProfile> {
     profile.value = await fetchProfile()
     return profile.value
   }

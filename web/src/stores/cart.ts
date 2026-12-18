@@ -1,13 +1,21 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import * as cartApi from '@/api/cart'
-import type { CartItemPatch, GuestCartItem } from '@/api/cart'
+import type {
+  AddCartItemResult,
+  CartItem,
+  CartItemPatch,
+  CartResult,
+  GuestCartItem,
+  RemoveCartItemResult,
+  UpdateCartItemResult,
+} from '@/api/cart'
 import { getLocal, removeLocal, setLocal, STORAGE_KEYS } from '@/utils/storage'
 
 /** cart：游客 guestCart 持久化、会员项、勾选/数量/删除、合并触发（03-04 §6.2）。 */
 export const useCartStore = defineStore('cart', () => {
   const guestCart = ref<GuestCartItem[]>(getLocal<GuestCartItem[]>(STORAGE_KEYS.guestCart, []))
-  const items = ref<unknown[]>([])
+  const items = ref<CartItem[]>([])
   const checkedIds = ref<number[]>([])
   const mergePending = ref(false)
   const guestCount = computed(() => guestCart.value.reduce((sum, item) => sum + item.qty, 0))
@@ -29,19 +37,19 @@ export const useCartStore = defineStore('cart', () => {
   }
 
   async function fetchCart(): Promise<void> {
-    const data = (await cartApi.fetchCart()) as { items?: unknown[] } | null
-    items.value = data?.items ?? []
+    const data: CartResult = await cartApi.fetchCart()
+    items.value = data.items ?? []
   }
 
-  async function addItem(item: GuestCartItem): Promise<unknown> {
+  async function addItem(item: GuestCartItem): Promise<AddCartItemResult> {
     return cartApi.addCartItem(item)
   }
 
-  async function updateItem(skuId: number, patch: CartItemPatch): Promise<unknown> {
+  async function updateItem(skuId: number, patch: CartItemPatch): Promise<UpdateCartItemResult> {
     return cartApi.updateCartItem(skuId, patch)
   }
 
-  async function removeItem(skuId: number): Promise<unknown> {
+  async function removeItem(skuId: number): Promise<RemoveCartItemResult> {
     return cartApi.removeCartItem(skuId)
   }
 

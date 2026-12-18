@@ -10,24 +10,75 @@ export interface GuestCartItem {
   qty: number
 }
 
-/** INF-07 GET /bff/v1/cart */
-export function fetchCart(): Promise<unknown> {
-  return request({ url: '/bff/v1/cart', method: 'GET' })
+/** INF-07 items[]（03-03 §4.1）；amount 内部结构未定稿。 */
+export interface CartItem {
+  skuId: number
+  title: string
+  qty: number
+  checked: boolean
+  unitPrice: string
+  subtotal: string
+  valid: boolean
 }
 
-/** INF-08 POST /bff/v1/cart/items */
-export function addCartItem(data: GuestCartItem): Promise<unknown> {
-  return request({ url: '/bff/v1/cart/items', method: 'POST', data })
+export interface CartResult {
+  items: CartItem[]
+  amount: unknown
 }
 
-/** INF-09 PATCH /bff/v1/cart/items/{skuId} */
-export function updateCartItem(skuId: number, patch: CartItemPatch): Promise<unknown> {
-  return request({ url: `/bff/v1/cart/items/${skuId}`, method: 'PATCH', data: patch })
+/** INF-08 明细（03-03 §4.2）。 */
+export interface AddCartItemResult {
+  skuId: number
+  qty: number
+  available: number
 }
 
-/** INF-10 DELETE /bff/v1/cart/items/{skuId} */
-export function removeCartItem(skuId: number): Promise<unknown> {
-  return request({ url: `/bff/v1/cart/items/${skuId}`, method: 'DELETE' })
+/** INF-09 明细（03-03 §4.1）。 */
+export interface UpdateCartItemResult {
+  skuId: number
+  qty: number
+  checked: boolean
+  subtotal: string
+}
+
+/** INF-10 明细（03-03 §4.1）。 */
+export type RemoveCartItemResult = Record<string, never>
+
+export function fetchCart(): Promise<CartResult> {
+  return request<CartResult>({ url: '/bff/v1/cart', method: 'GET' })
+}
+
+export function addCartItem(data: GuestCartItem, idempotencyKey?: string): Promise<AddCartItemResult> {
+  return request<AddCartItemResult>({
+    url: '/bff/v1/cart/items',
+    method: 'POST',
+    idempotent: true,
+    idempotencyKey,
+    data,
+  })
+}
+
+export function updateCartItem(
+  skuId: number,
+  patch: CartItemPatch,
+  idempotencyKey?: string,
+): Promise<UpdateCartItemResult> {
+  return request<UpdateCartItemResult>({
+    url: `/bff/v1/cart/items/${encodeURIComponent(String(skuId))}`,
+    method: 'PATCH',
+    idempotent: true,
+    idempotencyKey,
+    data: patch,
+  })
+}
+
+export function removeCartItem(skuId: number, idempotencyKey?: string): Promise<RemoveCartItemResult> {
+  return request<RemoveCartItemResult>({
+    url: `/bff/v1/cart/items/${encodeURIComponent(String(skuId))}`,
+    method: 'DELETE',
+    idempotent: true,
+    idempotencyKey,
+  })
 }
 
 /**

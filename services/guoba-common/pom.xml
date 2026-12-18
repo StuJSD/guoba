@@ -13,5 +13,40 @@
 
     <artifactId>guoba-common</artifactId>
     <name>guoba-common</name>
-    <description>guoba shared framework module: placeholder for common constants, response, exception and tenant context</description>
+    <description>guoba shared framework module: unified response, error codes, exception handling and trace context</description>
+
+    <!-- 框架类依赖全部 optional/provided：编译期可见，但不向使用方传递，避免把 MVC / Feign / Jackson
+         强加给网关（未来 WebFlux）或非 Web 模块。使用方按需自行引入对应 starter。 -->
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-webmvc</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.validation</groupId>
+            <artifactId>jakarta.validation-api</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-autoconfigure</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-openfeign</artifactId>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
 </project>

@@ -3,8 +3,10 @@ import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router'
 import { installRouterGuard } from './router/guard'
-import { setGuestCartMergeHook, setSessionExpiredRedirect } from './api/request'
-import { useCartStore } from './stores/cart'
+import { installHttpClient } from './api/request'
+import { buildLoginUrl, currentRoute, isLoginRoute } from './utils/guard'
+import { createIdempotencyKey } from './utils/idempotency'
+import { useUserStore } from './stores/user'
 import './styles/index.scss'
 
 const app = createApp(App)
@@ -12,11 +14,18 @@ const pinia = createPinia()
 
 app.use(pinia)
 installRouterGuard(router)
-
-// 登录成功后合并游客购物车（03-04 §5.3）；合并失败由 cart store 保留本地副本。
-setGuestCartMergeHook(() => useCartStore().mergeGuestCart())
-// 401 / 40101 会话失效时用 router.replace 跳 P-05，避免 api 层依赖 router 实例。
-setSessionExpiredRedirect((url) => router.replace(url))
-
 app.use(router)
+
+// HTTP 客户端的依赖在应用层注入；api 层不直接依赖 store / router。
+installHttpClient({
+  baseURL: import.meta.env.VITE_API_BASE || '/api',
+  getToken: () => useUserStore().token,
+  createIdempotencyKey: () => createIdempotencyKey('http'),
+  onUnauthorized: (_error, config) => {
+    if (config.skipAuth || isLoginRoute(currentRoute())) return
+    useUserStore().clearSession()
+    return router.replace(buildLoginUrl(currentRoute()))
+  },
+})
+
 app.mount('#app')

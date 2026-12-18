@@ -1,8 +1,7 @@
 import { request } from './request'
-import type { PageResult, QueryValue } from '@/types'
+import type { PageResult } from '@/types'
 
 export interface OrderConfirmQuery {
-  [key: string]: QueryValue
   cartItemIds: number[]
   addressId?: number | null
   couponId?: number | null
@@ -16,24 +15,81 @@ export interface SubmitOrderPayload {
   clientType: string
 }
 
-/** INF-11 GET /bff/v1/order/confirm（GET 只重算不落库） */
-export function fetchOrderConfirm(params: OrderConfirmQuery): Promise<unknown> {
-  return request({ url: '/bff/v1/order/confirm', method: 'GET', params })
+export interface OrderListQuery {
+  status?: string
+  pageNum?: number
+  pageSize?: number
 }
 
-/** INF-12 POST /bff/v1/orders；同幂等键重试返回原订单。 */
-export function submitOrder(data: SubmitOrderPayload, idempotencyKey: string): Promise<unknown> {
-  return request({ url: '/bff/v1/orders', method: 'POST', data, idempotencyKey })
+export interface OrderConfirmItem {
+  skuId: number
+  title: string
+  qty: number
+  unitPrice: string
+  subtotal: string
 }
 
-/** INF-13 GET /bff/v1/orders */
-export function fetchOrders(params: Record<string, QueryValue>): Promise<PageResult<unknown>> {
-  return request<PageResult<unknown>>({ url: '/bff/v1/orders', method: 'GET', params })
+export interface OrderConfirmCoupon {
+  couponId: number
+  discount: string
+  threshold: string
 }
 
-/** INF-14 GET /bff/v1/orders/{orderSn} */
-export function fetchOrderDetail(orderSn: string): Promise<unknown> {
-  return request({ url: `/bff/v1/orders/${orderSn}`, method: 'GET' })
+export interface OrderConfirmAmount {
+  goodsAmount: string
+  discountAmount: string
+  freight: string
+  payableAmount: string
+}
+
+/** INF-11 明细（03-03 §4.2）：§4.1 写 address，示例实际为 addressId，以示例为准。 */
+export interface OrderConfirmResult {
+  items: OrderConfirmItem[]
+  addressId: number
+  coupon?: OrderConfirmCoupon
+  amount: OrderConfirmAmount
+  priceSnapshotId: string
+}
+
+/** INF-12 明细（03-03 §4.2）。 */
+export interface SubmitOrderResult {
+  orderSn: string
+  status: 'PENDING_PAYMENT'
+  payableAmount: string
+  items: Array<{ skuId: number; qty: number; lockedQty: number }>
+}
+
+/** INF-13 list[] 每项字段未定稿。 */
+export type OrderListResult = PageResult<unknown>
+
+/** INF-14 顶层字段已定稿，嵌套结构未定稿。 */
+export interface OrderDetailResult {
+  orderSn: string
+  status: string
+  statusText: string
+  amount: unknown
+  items: unknown[]
+  statusLogs: unknown[]
+}
+
+export function fetchOrderConfirm(params: OrderConfirmQuery): Promise<OrderConfirmResult> {
+  return request<OrderConfirmResult>({ url: '/bff/v1/order/confirm', method: 'GET', params })
+}
+
+/** 同幂等键重试返回原订单。 */
+export function submitOrder(data: SubmitOrderPayload, idempotencyKey: string): Promise<SubmitOrderResult> {
+  return request<SubmitOrderResult>({ url: '/bff/v1/orders', method: 'POST', idempotencyKey, data })
+}
+
+export function fetchOrders(params: OrderListQuery): Promise<OrderListResult> {
+  return request<OrderListResult>({ url: '/bff/v1/orders', method: 'GET', params })
+}
+
+export function fetchOrderDetail(orderSn: string): Promise<OrderDetailResult> {
+  return request<OrderDetailResult>({
+    url: `/bff/v1/orders/${encodeURIComponent(orderSn)}`,
+    method: 'GET',
+  })
 }
 
 // 模拟支付 / 取消订单：03-04 §7 列入依赖，但 03-03 INF 清单尚无定稿路径，

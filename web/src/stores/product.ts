@@ -1,10 +1,10 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { fetchProductDetail } from '@/api/product'
+import { fetchProductDetail, type ProductDetail } from '@/api/product'
 
 /** product：SPU 详情、SKU 展示值、当前选中 SKU（03-04 §6.2）。 */
 export const useProductStore = defineStore('product', () => {
-  const detail = ref<unknown>(null)
+  const detail = ref<ProductDetail | null>(null)
   const selectedSkuId = ref<number | null>(null)
   const loading = ref(false)
 

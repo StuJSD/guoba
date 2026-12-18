@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { fetchProducts, type ProductQuery } from '@/api/product'
+import { fetchProducts, type ProductItem, type ProductQuery } from '@/api/product'
 import type { PageResult } from '@/types'
 
 /** search：关键词、分类筛选、分页、列表与空态标记（03-04 §6.2）。 */
@@ -9,7 +9,7 @@ export const useSearchStore = defineStore('search', () => {
   const categoryId = ref<number | null>(null)
   const pageNum = ref(1)
   const pageSize = ref(20)
-  const list = ref<unknown[]>([])
+  const list = ref<ProductItem[]>([])
   const total = ref(0)
   const loading = ref(false)
   const empty = computed(() => !loading.value && list.value.length === 0)
@@ -37,7 +37,7 @@ export const useSearchStore = defineStore('search', () => {
     if (resetPage) pageNum.value = 1
     loading.value = true
     try {
-      const result: PageResult<unknown> = await fetchProducts(buildQuery())
+      const result: PageResult<ProductItem> = await fetchProducts(buildQuery())
       list.value = result.list ?? []
       total.value = result.total ?? 0
     } finally {
@@ -49,7 +49,7 @@ export const useSearchStore = defineStore('search', () => {
     pageNum.value += 1
     loading.value = true
     try {
-      const result: PageResult<unknown> = await fetchProducts(buildQuery())
+      const result: PageResult<ProductItem> = await fetchProducts(buildQuery())
       list.value = [...list.value, ...(result.list ?? [])]
       total.value = result.total ?? 0
     } finally {

@@ -29,6 +29,10 @@ __pycache__/
 .env
 .env.*
 !.env.example
+# 前端非敏感构建配置（VITE_* 公开变量），按 Vite 默认 mode 命名
+!.env.development
+!.env.test
+!.env.production
 application-local.properties
 application-local.yml
 

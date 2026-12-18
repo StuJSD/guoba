@@ -21,9 +21,9 @@
 
     <modules>
         <module>guoba-common</module>
+        <module>guoba-product</module>
         <module>guoba-gateway</module>
-        <!-- <module>product</module> -->
-        <!-- <module>order</module> -->
+        <!-- <module>guoba-order</module> -->
     </modules>
 
     <properties>
@@ -48,9 +48,14 @@
         <logback.version>1.6.6</logback.version>
         <!-- Wrapper 插件版本 -->
         <guoba.maven-wrapper-plugin.version>3.3.4</guoba.maven-wrapper-plugin.version>
-        <!-- 04-10 §10.3 仅版本占位、M4 不引入：gateway 5.0.5 / openfeign 5.0.4 /
-             sentinel 2025.1.0.0 / seata 2025.1.0.0 / mybatis-plus、knife4j、jwt 未定版 -->
-        <!-- nacos-client 3.1.1 为 SCA BOM 传递依赖，禁止在 pom 直接声明 -->
+        <!-- 版本由 Cloud BOM 管理：gateway-server-webflux 5.0.5、openfeign 5.0.4；
+             sentinel 2025.1.0.0 / seata 2025.1.0.0 / knife4j、jwt 仍未引入 -->
+        <!-- MyBatis Starter 4.1.x 对应 Spring Boot 4.1.x，Boot BOM 不管理其版本，集中在此。 -->
+        <mybatis-spring-boot-starter.version>4.1.0</mybatis-spring-boot-starter.version>
+        <!-- nacos-client 由 SCA BOM 传递到 3.1.1，其 shaded Guava 的 AbstractFuture
+             调用 Unsafe.objectFieldOffset；3.1.2 已升级 Guava，改用 VarHandle。
+             当前 SCA 正式版尚未跟进，因此在根 POM 收敛版本，子模块禁止内联 version。 -->
+        <nacos-client.version>3.1.2</nacos-client.version>
     </properties>
 
     <dependencyManagement>
@@ -70,6 +75,12 @@
                 <version>${spring-cloud-alibaba.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <!-- 覆盖 SCA BOM 传递的 nacos-client 3.1.1，避免 shaded Guava 触发 Unsafe 警告 -->
+            <dependency>
+                <groupId>com.alibaba.nacos</groupId>
+                <artifactId>nacos-client</artifactId>
+                <version>${nacos-client.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
@@ -92,6 +103,15 @@
                     <artifactId>maven-compiler-plugin</artifactId>
                     <configuration>
                         <release>${java.version}</release>
+                        <!-- 显式声明注解处理器：JDK 25 下仅靠 classpath 上的 lombok 依赖不会触发注解处理，
+                             @Slf4j 等注解的字段不会生成，编译期报找不到 log。 -->
+                        <annotationProcessorPaths>
+                            <path>
+                                <groupId>org.projectlombok</groupId>
+                                <artifactId>lombok</artifactId>
+                                <version>${lombok.version}</version>
+                            </path>
+                        </annotationProcessorPaths>
                     </configuration>
                 </plugin>
                 <plugin>
