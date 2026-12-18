@@ -35,6 +35,10 @@ guoba/
 ```bash
 cd services
 ./mvnw clean verify
+# 两个服务均按 dev profile 启动，需要本地可连 Nacos 192.168.1.73:8848
+# 并设置 SPRING_CLOUD_NACOS_USERNAME / SPRING_CLOUD_NACOS_PASSWORD
+java -jar guoba-product/target/guoba-product-0.0.1-SNAPSHOT.jar
 java -jar guoba-gateway/target/guoba-gateway-0.0.1-SNAPSHOT.jar
 curl http://localhost:8080/actuator/health
+curl http://localhost:8080/api/hello/world
 ```

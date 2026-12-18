@@ -2,7 +2,7 @@
 #
 # 环境开关由外部注入 SPRING_PROFILES_ACTIVE=dev|test，未注入时默认 dev：
 #   - IDEA：Run Configuration 的 Environment variables 加 SPRING_PROFILES_ACTIVE=dev（或留空）
-#   - k3s ：Deployment 的 env 固定注入 test（见 deploy/k3s/gateway-minimal.yaml）
+#   - k3s ：Deployment 的 env 固定注入 test（见 deploy/k3s/guoba-gateway.yaml）
 #
 # 两套环境的差异配置放在 Nacos，Data ID 见 application-dev.yml / application-test.yml。
 # Nacos 凭据只由启动进程环境变量注入，禁止写入本文件或仓库。
@@ -27,9 +27,29 @@ spring:
         namespace: public
         username: ${SPRING_CLOUD_NACOS_USERNAME:}
         password: ${SPRING_CLOUD_NACOS_PASSWORD:}
-  mvc:
-    servlet:
-      path: /api
+    gateway:
+      server:
+        webflux:
+          discovery:
+            locator:
+              enabled: true
+              lower-case-service-id: true
+              filters:
+                - StripPrefix=1
+          # Nginx 把 /api/** 原样反代到本网关：StripPrefix=1 去掉 /api 再转发。
+          routes:
+            - id: guoba-product
+              uri: lb://guoba-product
+              predicates:
+                - Path=/api/hello/world,/api/product/**
+              filters:
+                - StripPrefix=1
+            - id: guoba-bff
+              uri: lb://guoba-bff
+              predicates:
+                - Path=/api/bff/v1/**
+              filters:
+                - StripPrefix=1
 
 management:
   endpoints:
@@ -45,6 +65,11 @@ management:
       enabled: true
 
 logging:
+  pattern:
+    # 控制台时间只保留日期和时分秒毫秒，去掉 T 与时区后缀以缩短行首。
+    dateformat: "yyyy-MM-dd HH:mm:ss.SSS"
+    # WebFlux 的 Reactor 线程无 MDC，correlation 留空；访问日志字段直接写在 message 里，便于阅读。
+    correlation: ""
   level:
     root: INFO
     guoba: DEBUG

@@ -13,12 +13,18 @@
 
     <artifactId>guoba-gateway</artifactId>
     <name>guoba-gateway</name>
-    <description>guoba M4 migrated minimal gateway baseline with Nacos discovery and config starters</description>
+    <description>guoba API gateway: Spring Cloud Gateway WebFlux with Nacos discovery and config</description>
 
     <dependencies>
+        <!-- Gateway 5.x WebFlux 版；版本由根 POM 的 Cloud BOM 管理（5.0.5）。 -->
         <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-gateway-server-webflux</artifactId>
+        </dependency>
+        <!-- lb:// 路由需要显式引入 LoadBalancer；gateway starter 不传递该依赖。 -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-loadbalancer</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -44,7 +50,7 @@
             <groupId>com.alibaba.cloud</groupId>
             <artifactId>spring-cloud-starter-alibaba-nacos-config</artifactId>
         </dependency>
-        <!-- 04-10 §10.3：gateway / openfeign / sentinel / seata / mybatis-plus 本阶段不引入 -->
+        <!-- sentinel / seata / mybatis-plus / openfeign 本阶段不引入 -->
     </dependencies>
 
     <build>

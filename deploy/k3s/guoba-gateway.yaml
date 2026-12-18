@@ -37,17 +37,17 @@ spec:
             - name: http
               containerPort: 8080
               protocol: TCP
-          # spring.mvc.servlet.path=/api，健康端点在 /api 前缀下
+          # WebFlux 网关无 MVC context-path，健康端点在 /actuator/health
           readinessProbe:
             httpGet:
-              path: /api/actuator/health
+              path: /actuator/health
               port: 8080
             initialDelaySeconds: 10
             periodSeconds: 5
             timeoutSeconds: 3
           livenessProbe:
             httpGet:
-              path: /api/actuator/health
+              path: /actuator/health
               port: 8080
             initialDelaySeconds: 20
             periodSeconds: 10

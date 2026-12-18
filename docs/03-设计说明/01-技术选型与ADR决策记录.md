@@ -597,7 +597,7 @@ guoba（锅巴）是参照谷粒商城从零搭建的电商系统，目标是一
 
 | 候选 | 优势 | 放弃理由 |
 | :--- | :--- | :--- |
-| **Spring Cloud Gateway** | 与 Spring Cloud 原生集成、断言/过滤器链完备、双栈可选 | **采用（版本占位，5.0.5）** |
+| **Spring Cloud Gateway** | 与 Spring Cloud 原生集成、断言/过滤器链完备、双栈可选 | **采用（WebFlux 版，5.0.5）** |
 | Netflix Zuul | 老资料多 | 已停止维护/生态萎缩 |
 | Kong / APISIX | 性能强、插件多 | 引入 Lua/etcd 运维栈，偏离 Java 路线 |
 | Nginx 纯路由 | 简单高性能 | 服务发现与 Java 过滤器链缺位 |
@@ -612,7 +612,7 @@ guoba（锅巴）是参照谷粒商城从零搭建的电商系统，目标是一
 | 是否继续维护 | 活跃；版本由 Cloud BOM 管理（2025.1.5 对应 5.0.5）。 |
 | 社区资源 | 官方参考文档与 GitHub；中文网关教程极多，5.x 新特性以官方发布说明为准。 |
 
-**结论**：采用 **Spring Cloud Gateway**（BOM 管理版本，当前 gateway-minimal 仍为 Web 工程、网关 starter 仅版本占位待专项引入）；一期优先 WebFlux 版，调试成本过高可在 L2 切 MVC 版并记 ADR。网关承载路由/鉴权/链路透传，业务聚合由 BFF 承担（见 BFF 3.4.4）。**入口边界**：Nginx LXC 为唯一最外层入口，Gateway 经 NodePort `30080` 仅对内网暴露；k3s 安装时 `--disable traefik --disable servicelb` 关闭内置 Traefik 与 ServiceLB，入口保持单一（ADR-0018/0025，结论维持原状，保持单入口）。
+**结论**：采用 **Spring Cloud Gateway**（BOM 管理版本，一期已按 WebFlux 版引入 `spring-cloud-starter-gateway-server-webflux:5.0.5`）；调试成本过高可在 L2 切 MVC 版并记 ADR。网关承载路由/鉴权/链路透传，业务聚合由 BFF 承担（见 BFF 3.4.4）。**入口边界**：Nginx LXC 为唯一最外层入口，Gateway 经 NodePort `30080` 仅对内网暴露；k3s 安装时 `--disable traefik --disable servicelb` 关闭内置 Traefik 与 ServiceLB，入口保持单一（ADR-0018/0025，结论维持原状，保持单入口）。
 
 **代价**：WebFlux 响应式调试对学习者学习成本较高；转发头默认仅信任可信代理，需显式配置；网关单实例（学习环境非生产 HA，可接受）；多一层网络跳转需透传真实 IP/Header。
 
