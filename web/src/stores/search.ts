@@ -6,7 +6,7 @@ import type { PageResult } from '@/types'
 /** search：关键词、分类筛选、分页、列表与空态标记（03-04 §6.2）。 */
 export const useSearchStore = defineStore('search', () => {
   const keyword = ref('')
-  const categoryId = ref<number | null>(null)
+  const categoryId = ref<string | null>(null)
   const pageNum = ref(1)
   const pageSize = ref(20)
   const list = ref<ProductItem[]>([])
@@ -19,7 +19,7 @@ export const useSearchStore = defineStore('search', () => {
     pageNum.value = 1
   }
 
-  function setCategory(value: number | null): void {
+  function setCategory(value: string | null): void {
     categoryId.value = value
     pageNum.value = 1
   }

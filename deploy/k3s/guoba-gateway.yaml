@@ -52,6 +52,34 @@ spec:
             initialDelaySeconds: 20
             periodSeconds: 10
             timeoutSeconds: 3
+          volumeMounts:
+            - name: app-logs
+              mountPath: /app/logs
+        - name: filebeat
+          image: docker.elastic.co/beats/filebeat:9.5.7
+          imagePullPolicy: IfNotPresent
+          args: ["-e", "--strict.perms=false"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 200m
+              memory: 200Mi
+          volumeMounts:
+            - name: app-logs
+              mountPath: /app/logs
+              readOnly: true
+            - name: filebeat-config
+              mountPath: /usr/share/filebeat/filebeat.yml
+              subPath: filebeat.yml
+              readOnly: true
+      volumes:
+        - name: app-logs
+          emptyDir: {}
+        - name: filebeat-config
+          configMap:
+            name: filebeat-config
       nodeSelector:
         kubernetes.io/hostname: k3s-server-1
 ---

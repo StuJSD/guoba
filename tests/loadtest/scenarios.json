@@ -1,0 +1,37 @@
+{
+  "base_url": "http://192.168.1.6:30080",
+  "environment_label": "test 环境 / k3s NodePort / 只读 GET（非生产）",
+  "deployed_sha": null,
+  "output_dir": "tests/reports",
+  "request_timeout_seconds": 10,
+  "warmup_requests": 20,
+  "raw_sample_limit": 200,
+  "error_rate_threshold": null,
+  "stages": [
+    { "concurrency": 10, "duration_seconds": 30 },
+    { "concurrency": 50, "duration_seconds": 30 },
+    { "concurrency": 100, "duration_seconds": 30 },
+    { "concurrency": 200, "duration_seconds": 30 }
+  ],
+  "scenarios": [
+    {
+      "name": "health",
+      "method": "GET",
+      "path": "/actuator/health",
+      "assertions": {
+        "http_status": 200,
+        "json_equals": { "status": "UP" }
+      }
+    },
+    {
+      "name": "hello",
+      "method": "GET",
+      "path": "/api/hello/world",
+      "assertions": {
+        "http_status": 200,
+        "json_equals": { "code": 0 },
+        "json_nonempty": ["traceId", "data"]
+      }
+    }
+  ]
+}

@@ -1,2 +1,3 @@
 guoba.common.config.GuobaWebMvcAutoConfiguration
 guoba.common.config.GuobaFeignAutoConfiguration
+guoba.common.config.GuobaJacksonAutoConfiguration

@@ -8,11 +8,11 @@ import { getLocal, removeLocal, setLocal, STORAGE_KEYS } from '@/utils/storage'
 /** user：Token、会员信息、登录/退出、401 清理、登录守卫判定（03-04 §6.2）。 */
 export const useUserStore = defineStore('user', () => {
   const token = ref<string>(getLocal<string>(STORAGE_KEYS.token, ''))
-  const memberId = ref<number | null>(null)
+  const memberId = ref<string | null>(null)
   const profile = ref<UserProfile | null>(null)
   const isLoggedIn = computed(() => !!token.value)
 
-  function setSession(session: { token: string; memberId: number }): void {
+  function setSession(session: { token: string; memberId: string }): void {
     token.value = session.token
     memberId.value = session.memberId
     setLocal(STORAGE_KEYS.token, session.token)

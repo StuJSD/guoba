@@ -1,0 +1,180 @@
+# test 环境集中日志采集（sidecar + Logstash + Kibana）
+# ES 复用外部 VM 103（192.168.1.64:9200），不挂持久卷：
+# 应用写 emptyDir /app/logs，Filebeat sidecar 读同一卷后转发 Logstash。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: filebeat-config
+data:
+  filebeat.yml: |
+    filebeat.inputs:
+      - type: filestream
+        id: guoba-app-logs
+        enabled: true
+        paths:
+          - /app/logs/*.log
+        parsers:
+          - ndjson:
+              target: ""
+              overwrite_keys: true
+              add_error_key: true
+    processors:
+      - add_fields:
+          target: ""
+          fields:
+            env: "test"
+    output.logstash:
+      hosts: ["guoba-logstash:5044"]
+    logging.level: warning
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: logstash-config
+data:
+  logstash.conf: |
+    input {
+      beats { port => 5044 }
+    }
+    filter {
+      if [traceId] {
+        mutate { add_field => { "trace.id" => "%{[traceId]}" } }
+      }
+      if [spanId] {
+        mutate { add_field => { "span.id" => "%{[spanId]}" } }
+      }
+      mutate { remove_field => ["traceId", "spanId"] }
+    }
+    output {
+      elasticsearch {
+        hosts => ["http://192.168.1.64:9200"]
+        index => "guoba-%{[env]}-%{+YYYY.MM.dd}"
+      }
+    }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kibana-config
+data:
+  kibana.yml: |
+    server.name: guoba-kibana
+    server.host: "0"
+    server.basePath: "/kibana"
+    server.rewriteBasePath: true
+    server.publicBaseUrl: "http://guoba.test/kibana"
+    elasticsearch.hosts: ["http://192.168.1.64:9200"]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: guoba-logstash
+  labels:
+    app: guoba-logstash
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: guoba-logstash
+  template:
+    metadata:
+      labels:
+        app: guoba-logstash
+    spec:
+      nodeName: k3s-agent-1
+      containers:
+        - name: logstash
+          image: docker.elastic.co/logstash/logstash:9.5.7
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: beats
+              containerPort: 5044
+          env:
+            - name: LS_JAVA_OPTS
+              value: "-Xms512m -Xmx512m"
+          resources:
+            requests:
+              cpu: 200m
+              memory: 768Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+          volumeMounts:
+            - name: pipeline
+              mountPath: /usr/share/logstash/pipeline/logstash.conf
+              subPath: logstash.conf
+              readOnly: true
+      volumes:
+        - name: pipeline
+          configMap:
+            name: logstash-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: guoba-logstash
+spec:
+  type: ClusterIP
+  selector:
+    app: guoba-logstash
+  ports:
+    - name: beats
+      port: 5044
+      targetPort: beats
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: guoba-kibana
+  labels:
+    app: guoba-kibana
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: guoba-kibana
+  template:
+    metadata:
+      labels:
+        app: guoba-kibana
+    spec:
+      nodeName: k3s-agent-1
+      containers:
+        - name: kibana
+          image: docker.elastic.co/kibana/kibana:9.5.7
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 5601
+          resources:
+            requests:
+              cpu: 200m
+              memory: 512Mi
+            limits:
+              cpu: 1000m
+              memory: 768Mi
+          volumeMounts:
+            - name: config
+              mountPath: /usr/share/kibana/config/kibana.yml
+              subPath: kibana.yml
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: kibana-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: guoba-kibana
+spec:
+  type: NodePort
+  selector:
+    app: guoba-kibana
+  ports:
+    - name: http
+      port: 5601
+      targetPort: http
+      nodePort: 30601
+      protocol: TCP

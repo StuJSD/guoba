@@ -18,7 +18,7 @@ import { createIdempotencyKey } from '@/utils/idempotency'
 /** order：确认快照、券选择态、提交中标记、幂等键、结果（03-04 §6.2）。 */
 export const useOrderStore = defineStore('order', () => {
   const confirmSnapshot = ref<OrderConfirmResult | null>(null)
-  const selectedCouponId = ref<number | null>(null)
+  const selectedCouponId = ref<string | null>(null)
   const submitting = ref(false)
   const submitResult = ref<SubmitOrderResult | null>(null)
   const idempotencyKey = ref<string>(createIdempotencyKey('order'))

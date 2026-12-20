@@ -4,7 +4,7 @@ import type { PageResult } from '@/types'
 export type ProductSortBy = 'default' | 'price' | 'sale'
 
 export interface ProductQuery {
-  categoryId?: number
+  categoryId?: string
   keyword?: string
   pageNum?: number
   pageSize?: number
@@ -24,7 +24,7 @@ export interface ProductSpec {
 }
 
 export interface ProductSku {
-  skuId: number
+  skuId: string
   specs: ProductSpec[]
   price: string
   available: number
@@ -33,16 +33,16 @@ export interface ProductSku {
 
 /** INF-05 list[] 明细（03-03 §4.2）。 */
 export interface ProductItem {
-  spuId: number
+  spuId: string
   title: string
   displayPrice: string
-  primarySkuId: number
+  primarySkuId: string
   imageUrl: string
 }
 
 /** INF-06 明细（03-03 §4.2）。 */
 export interface ProductDetail {
-  spuId: number
+  spuId: string
   title: string
   displayPrice: string
   skus: ProductSku[]
@@ -61,7 +61,7 @@ export function fetchProducts(params: ProductQuery): Promise<PageResult<ProductI
   })
 }
 
-export function fetchProductDetail(spuId: number | string): Promise<ProductDetail> {
+export function fetchProductDetail(spuId: string): Promise<ProductDetail> {
   return request<ProductDetail>({
     url: `/bff/v1/products/${encodeURIComponent(String(spuId))}`,
     method: 'GET',

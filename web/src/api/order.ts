@@ -2,15 +2,15 @@ import { request } from './request'
 import type { PageResult } from '@/types'
 
 export interface OrderConfirmQuery {
-  cartItemIds: number[]
-  addressId?: number | null
-  couponId?: number | null
+  cartItemIds: string[]
+  addressId?: string | null
+  couponId?: string | null
 }
 
 export interface SubmitOrderPayload {
-  addressId: number
-  cartItemIds: number[]
-  couponId?: number | null
+  addressId: string
+  cartItemIds: string[]
+  couponId?: string | null
   priceSnapshotId?: string | null
   clientType: string
 }
@@ -22,7 +22,7 @@ export interface OrderListQuery {
 }
 
 export interface OrderConfirmItem {
-  skuId: number
+  skuId: string
   title: string
   qty: number
   unitPrice: string
@@ -30,7 +30,7 @@ export interface OrderConfirmItem {
 }
 
 export interface OrderConfirmCoupon {
-  couponId: number
+  couponId: string
   discount: string
   threshold: string
 }
@@ -45,7 +45,7 @@ export interface OrderConfirmAmount {
 /** INF-11 明细（03-03 §4.2）：§4.1 写 address，示例实际为 addressId，以示例为准。 */
 export interface OrderConfirmResult {
   items: OrderConfirmItem[]
-  addressId: number
+  addressId: string
   coupon?: OrderConfirmCoupon
   amount: OrderConfirmAmount
   priceSnapshotId: string
@@ -56,7 +56,7 @@ export interface SubmitOrderResult {
   orderSn: string
   status: 'PENDING_PAYMENT'
   payableAmount: string
-  items: Array<{ skuId: number; qty: number; lockedQty: number }>
+  items: Array<{ skuId: string; qty: number; lockedQty: number }>
 }
 
 /** INF-13 list[] 每项字段未定稿。 */

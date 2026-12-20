@@ -9,7 +9,7 @@ export interface LoginPayload {
 }
 
 export interface LoginResult {
-  memberId: number
+  memberId: string
   token: string
   expiresIn: number
   clientType: string
@@ -23,7 +23,7 @@ export interface RegisterPayload {
 }
 
 export interface RegisterResult {
-  memberId: number
+  memberId: string
 }
 
 /** INF-03 POST /bff/v1/auth/logout（MEMBER） */
