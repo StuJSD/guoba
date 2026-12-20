@@ -5,10 +5,10 @@ import { fetchProductDetail, type ProductDetail } from '@/api/product'
 /** product：SPU 详情、SKU 展示值、当前选中 SKU（03-04 §6.2）。 */
 export const useProductStore = defineStore('product', () => {
   const detail = ref<ProductDetail | null>(null)
-  const selectedSkuId = ref<number | null>(null)
+  const selectedSkuId = ref<string | null>(null)
   const loading = ref(false)
 
-  async function loadDetail(spuId: number | string): Promise<void> {
+  async function loadDetail(spuId: string): Promise<void> {
     loading.value = true
     try {
       detail.value = await fetchProductDetail(spuId)
@@ -18,7 +18,7 @@ export const useProductStore = defineStore('product', () => {
     }
   }
 
-  function selectSku(skuId: number | null): void {
+  function selectSku(skuId: string | null): void {
     selectedSkuId.value = skuId
   }
 

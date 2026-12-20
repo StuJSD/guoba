@@ -2,7 +2,7 @@ import { request } from './request'
 
 /** INF-15：level 取值与券数量字段名尚未定稿。 */
 export interface UserProfile {
-  memberId: number
+  memberId: string
   level: unknown
   levelName: string
 }

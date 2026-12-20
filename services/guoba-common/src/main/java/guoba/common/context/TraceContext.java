@@ -1,8 +1,9 @@
 package guoba.common.context;
 
+import guoba.common.jackson.GuobaFormatModule;
 import org.slf4j.MDC;
 
-import java.time.OffsetDateTime;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 
@@ -28,8 +29,9 @@ public final class TraceContext {
         return traceId;
     }
 
-    /** ISO-8601 带时区时间戳，如 2026-12-05T10:00:00+08:00（03-03 §2.1）。 */
+    /** yyyy/MM/dd HH:mm:ss 北京时间时间戳，如 2026/12/05 10:00:00（03-03 §2.1）。 */
     public static String timestamp() {
-        return OffsetDateTime.now().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
+        return LocalDateTime.now(GuobaFormatModule.ZONE)
+                .format(DateTimeFormatter.ofPattern(GuobaFormatModule.DATE_TIME_PATTERN));
     }
 }

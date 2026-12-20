@@ -6,13 +6,13 @@ export interface CartItemPatch {
 }
 
 export interface GuestCartItem {
-  skuId: number
+  skuId: string
   qty: number
 }
 
 /** INF-07 items[]（03-03 §4.1）；amount 内部结构未定稿。 */
 export interface CartItem {
-  skuId: number
+  skuId: string
   title: string
   qty: number
   checked: boolean
@@ -28,14 +28,14 @@ export interface CartResult {
 
 /** INF-08 明细（03-03 §4.2）。 */
 export interface AddCartItemResult {
-  skuId: number
+  skuId: string
   qty: number
   available: number
 }
 
 /** INF-09 明细（03-03 §4.1）。 */
 export interface UpdateCartItemResult {
-  skuId: number
+  skuId: string
   qty: number
   checked: boolean
   subtotal: string
@@ -59,7 +59,7 @@ export function addCartItem(data: GuestCartItem, idempotencyKey?: string): Promi
 }
 
 export function updateCartItem(
-  skuId: number,
+  skuId: string,
   patch: CartItemPatch,
   idempotencyKey?: string,
 ): Promise<UpdateCartItemResult> {
@@ -72,7 +72,7 @@ export function updateCartItem(
   })
 }
 
-export function removeCartItem(skuId: number, idempotencyKey?: string): Promise<RemoveCartItemResult> {
+export function removeCartItem(skuId: string, idempotencyKey?: string): Promise<RemoveCartItemResult> {
   return request<RemoveCartItemResult>({
     url: `/bff/v1/cart/items/${encodeURIComponent(String(skuId))}`,
     method: 'DELETE',

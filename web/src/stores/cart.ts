@@ -16,7 +16,7 @@ import { getLocal, removeLocal, setLocal, STORAGE_KEYS } from '@/utils/storage'
 export const useCartStore = defineStore('cart', () => {
   const guestCart = ref<GuestCartItem[]>(getLocal<GuestCartItem[]>(STORAGE_KEYS.guestCart, []))
   const items = ref<CartItem[]>([])
-  const checkedIds = ref<number[]>([])
+  const checkedIds = ref<string[]>([])
   const mergePending = ref(false)
   const guestCount = computed(() => guestCart.value.reduce((sum, item) => sum + item.qty, 0))
 
@@ -45,15 +45,15 @@ export const useCartStore = defineStore('cart', () => {
     return cartApi.addCartItem(item)
   }
 
-  async function updateItem(skuId: number, patch: CartItemPatch): Promise<UpdateCartItemResult> {
+  async function updateItem(skuId: string, patch: CartItemPatch): Promise<UpdateCartItemResult> {
     return cartApi.updateCartItem(skuId, patch)
   }
 
-  async function removeItem(skuId: number): Promise<RemoveCartItemResult> {
+  async function removeItem(skuId: string): Promise<RemoveCartItemResult> {
     return cartApi.removeCartItem(skuId)
   }
 
-  function toggleChecked(skuId: number): void {
+  function toggleChecked(skuId: string): void {
     const index = checkedIds.value.indexOf(skuId)
     if (index >= 0) checkedIds.value.splice(index, 1)
     else checkedIds.value.push(skuId)

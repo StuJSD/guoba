@@ -1,6 +1,5 @@
 package guoba.common.web;
 
-import guoba.common.context.TraceContext;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -48,7 +47,6 @@ public class AccessLogFilter extends OncePerRequestFilter {
                     .addKeyValue("path", path)
                     .addKeyValue("status", response.getStatus())
                     .addKeyValue("durationMs", durationMs)
-                    .addKeyValue("traceId", TraceContext.traceId())
                     .setMessage("http access %s %s %d %dms"
                             .formatted(request.getMethod(), path, response.getStatus(), durationMs))
                     .log();

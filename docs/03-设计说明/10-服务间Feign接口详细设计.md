@@ -42,7 +42,7 @@
 | :--- | :--- | :--- |
 | `client` 包归属 | Feign 接口与 fallback 放**调用方**服务的 `client` 包，只声明契约；实现与 DTO 归**被调方**。调用方 Maven 依赖被调方 `*-api` artifact（只含 DTO / 枚举 / 校验分组，不含实现）；被调方 `*-service` 实现同一路径的 Controller 与领域逻辑。依赖方向单向：调用方 → 被调方，被调方不得反向依赖调用方 | [`03-00` §7.2](00-系统架构设计.md)、[`03-01` ADR-0008](01-技术选型与ADR决策记录.md) |
 | 命名与前缀 | `@FeignClient(name = "guoba-<service>", path = "/internal", fallback = <Service>ClientFallback.class)`；接口命名 `<Service>Client`，fallback 命名 `<Service>ClientFallback`，均归调用方 `client` 包。内部资源路径统一 `/internal/**`，逐条见第 4 章 | [`03-00` §7.2](00-系统架构设计.md) |
-| 请求 / 响应 DTO | DTO 类定义在被调方 `*-api`，调用方引用而不复制；响应统一使用 [`03-03` §2.1](03-接口规范与接口文档.md) 五字段结构，Feign 解码后只向调用方暴露 `data`，空 `data` 以 `{}` 处理。金额一律 DECIMAL 字符串、时间 ISO-8601 带时区 | [`03-00` §7.2](00-系统架构设计.md)、[`03-03` §2.7](03-接口规范与接口文档.md) |
+| 请求 / 响应 DTO | DTO 类定义在被调方 `*-api`，调用方引用而不复制；响应统一使用 [`03-03` §2.1](03-接口规范与接口文档.md) 五字段结构，Feign 解码后只向调用方暴露 `data`，空 `data` 以 `{}` 处理。金额一律 DECIMAL 字符串、时间 `yyyy/MM/dd HH:mm:ss`（北京时间，UTC+8） | [`03-00` §7.2](00-系统架构设计.md)、[`03-03` §2.7](03-接口规范与接口文档.md) |
 | Header 透传 | `RequestInterceptor` 显式注入五项：`X-Trace-Id`、`Authorization`、`X-Client-Type`、`X-Idempotency-Key`、`X-Seller-Id`。[`03-01` ADR-0008](01-技术选型与ADR决策记录.md) 已记录「默认仅透传部分请求头」的代价，禁止依赖 Feign 默认行为；被调方过滤器写入上下文，`X-Seller-Id` 为空即 fail-fast | [`03-00` §7.2](00-系统架构设计.md)、[`03-03` §2.6/§3.1](03-接口规范与接口文档.md) |
 | 错误映射 | 解码器把下游 `{code,message,data,traceId,timestamp}` 映射为统一业务异常；`40301` 原样透传（不改写为 `40101` / `40401`）；`50001` 保留下游 `traceId` 向上透传。业务异常（`code != 0`）**不走** fallback | [`03-00` §7.2](00-系统架构设计.md)、[`03-03` §2.2](03-接口规范与接口文档.md) |
 | 超时 / 重试 | 连接与读取超时在根配置统一声明；仅对只读 GET 允许有限重试；写操作重试必须复用同一 `X-Idempotency-Key`，并由被调方按领域幂等键去重。fallback 仅用于连接失败 / 超时 / 熔断降级，不吞掉业务异常 | [`03-00` §7.2](00-系统架构设计.md)、[`03-00` §8.5](00-系统架构设计.md) |
@@ -176,7 +176,7 @@
 | DTO | 关键字段 | 类型 / 约束 |
 | :--- | :--- | :--- |
 | `StockLockDTO` | `orderSn`、`items[{skuId, lineNo, qty}]` | `qty ≥ 1`；`lineNo` 取购物车行号，与订单行一一对应 |
-| `StockLockResultDTO` | `orderSn`、`lockedItems[{skuId, lineNo, lockedQty}]`、`lockStatus` | 锁定时间由 ware 服务端给出，ISO-8601 带时区 |
+| `StockLockResultDTO` | `orderSn`、`lockedItems[{skuId, lineNo, lockedQty}]`、`lockStatus` | 锁定时间由 ware 服务端给出，`yyyy/MM/dd HH:mm:ss`（北京时间，UTC+8） |
 | `StockUnlockDTO` | `orderSn`、`items[{skuId, lineNo}]` | `items` 为空表示整单解锁 |
 | `StockDeductDTO` / `StockRefundDTO` | `paySn` / `refundSn`、`orderSn`、`items[{skuId, qty}]` | 流水号必带，为扣减 / 回补的领域幂等键 |
 | `SkuAvailableQueryDTO` / `SkuAvailableDTO` | `skuIds[]` / `{skuId, total, locked, available}` | `available = total − locked`，由 ware 计算，调用方不自行推算 |
