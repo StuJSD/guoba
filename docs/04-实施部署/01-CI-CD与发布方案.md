@@ -1,26 +1,27 @@
 # guoba（锅巴）CI/CD 与发布方案
 
-| 项目 | 内容 |
-| :--- | :--- |
 | 文档类型 | 运维 / CI-CD 与发布方案 |
 | 负责角色 | 运维工程师 |
 
-> 依据章程关于阶段划分与测试质量否决权的规定：**代码托管只保留 GitHub 单一 monorepo**，CI 主线为 k3s-server-1 服务器本地编译并推内网 Registry 2（`192.168.1.61:30500`），GitHub Actions 退为备份/按需触发；部署目标为 PVE 上的 3 节点 k3s 集群，清单在 `deploy/k3s/`。本地/服务器环境前置条件见 [`00-环境搭建手册.md`](00-环境搭建手册.md)，拓扑见 [`02-开发测试服务器部署方案评估.md`](02-开发测试服务器部署方案评估.md)。** 实测状态口径**：PVE 9.3.1 已安装，k3s 3 节点（VM 100/101/102）均 Ready，最小服务 nginx-demo 已部署且 `curl` 通；MySQL 8.4.13 / Redis 8.12.0 / Nacos 3.3.1 已安装。阶段一（基础设施 + 最小服务 + 核心三件中间件）已独立核验 **8/8 通过**，可执行验收。
-
-> ** 链路状态**：通过标准为**拉取代码 → 编译通过 → 自动部署 → 可访问**（`http://192.168.1.6:30080/actuator/health`）。"自动部署"的实现方式为：**目标服务器视为云端编译环境**，k3s-server-1 拉 GitHub 源码 → JDK 25 + Maven 编译 → kaniko 打镜像 → 推入内网 Registry 2（`192.168.1.61:30500`，数据挂 2T 盘 `/mnt/guoba-data/registry`），k3s 从仓库拉镜像启动 Pod；云端 GitHub Actions 退为备份/按需触发（`workflow_dispatch`），Argo CD 拉取式 GitOps 仅作备选。冒烟自动通过、回滚不作为门禁，列为后续完善项。
-
+> 本章导读
+>
+> 依据章程关于阶段划分与测试质量否决权的规定：代码托管只保留 GitHub 单一 monorepo，CI 主线为 k3s-server-1 服务器本地编译并推内网 Registry 2（`192.168.1.61:30500`），GitHub Actions 退为备份/按需触发；部署目标为 PVE 上的 3 节点 k3s 集群，清单在 `deploy/k3s/`。本地/服务器环境前置条件见 [`00-环境搭建手册.md`](00-环境搭建手册.md)，拓扑见 [`02-开发测试服务器部署方案评估.md`](02-开发测试服务器部署方案评估.md)。
+>
+> 实测状态：PVE 9.3.1 已安装，k3s 3 节点（VM 100/101/102）均 Ready，最小服务 nginx-demo 已部署且 `curl` 通；MySQL 8.4.13 / Redis 8.12.0 / Nacos 3.3.1 已安装。阶段一（基础设施 + 最小服务 + 核心三件中间件）已独立核验 8/8 通过，可执行验收。
+>
+> 链路状态：通过标准为拉取代码 → 编译通过 → 自动部署 → 可访问（`http://192.168.1.6:30080/actuator/health`）。"自动部署"的实现方式为：目标服务器视为云端编译环境，k3s-server-1 拉 GitHub 源码 → JDK 25 + Maven 编译 → kaniko 打镜像 → 推入内网 Registry 2（`192.168.1.61:30500`，数据挂 2T 盘 `/mnt/guoba-data/registry`），k3s 从仓库拉镜像启动 Pod；云端 GitHub Actions 退为备份/按需触发（`workflow_dispatch`），Argo CD 拉取式 GitOps 仅作备选。冒烟自动通过、回滚不作为门禁，列为后续完善项。
 ---
 
 ## 1. 目标与范围
 
 | 项 | 结论 |
 | :--- | :--- |
-| 主线 | **GitHub 单一 monorepo**（唯一代码托管）；现行部署与 PR 预检主线均为 **k3s-server-1 服务器本地编译 + 内网 Registry 2（`192.168.1.61:30500`）**，GitHub Actions 退为备份/按需触发（`workflow_dispatch`），不作为合并门禁；CNB / Gitee 与 ghcr.io 主线均已弃用 |
+| 主线 | GitHub 单一 monorepo（唯一代码托管）；现行部署与 PR 预检主线均为 k3s-server-1 服务器本地编译 + 内网 Registry 2（`192.168.1.61:30500`），GitHub Actions 退为备份/按需触发（`workflow_dispatch`），不作为合并门禁；CNB / Gitee 与 ghcr.io 主线均已弃用 |
 | 仓库结构 | monorepo：`docs/`、`services/`、`deploy/`、`tests/` 同仓（章程 7.4） |
-| 镜像仓库 | **内网轻量 Docker Registry 2**：`192.168.1.61:30500/guoba/<service>:sha-<短SHA>`，不可变；数据挂 2T 盘 `/mnt/guoba-data/registry`；`latest` 仅作开发别名，部署一律固定 SHA |
+| 镜像仓库 | 内网轻量 Docker Registry 2：`192.168.1.61:30500/guoba/<service>:sha-<短SHA>`，不可变；数据挂 2T 盘 `/mnt/guoba-data/registry`；`latest` 仅作开发别名，部署一律固定 SHA |
 | 最小闭环 | k3s-server-1 拉 GitHub 源码 → JDK 25 + Maven 编译 → kaniko 打镜像 → 推内网 Registry → k3s 拉取并 `kubectl apply` → `http://192.168.1.6:30080/actuator/health` 可访问 |
 | 部署目标 | PVE 上 3 台 k3s VM（1 控 2 工）；`kubectl get nodes` 3 Ready 为阶段一已达成前置，不再是门禁；有状态中间件在 k3s 外 |
-| 门禁 | 门禁为拉取代码 → 编译通过 → 自动部署 → 可访问，四项全部达成才算通过；冒烟自动通过/回滚/备份导出不在门禁内。**PR 预检以服务器本地编译主线记录为准**：在 k3s-server-1 或运维本机用 JDK 25 + Maven 执行 `./mvnw clean verify`，编译 + 单元测试 + 报告记录写入 `05-00` 并保留可追溯证据，测试工程师在 `05-03` 签署；GitHub Actions 因仓库 SHA-256 与 runner SHA-1 不兼容，不作为合并门禁，仅作备份/按需链路。PR 预检不含接口冒烟 / 镜像 / 部署；测试工程师拥有一票否决权 |
+| 门禁 | 门禁为拉取代码 → 编译通过 → 自动部署 → 可访问，四项全部达成才算通过；冒烟自动通过/回滚/备份导出不在门禁内。PR 预检以服务器本地编译主线记录为准：在 k3s-server-1 或运维本机用 JDK 25 + Maven 执行 `./mvnw clean verify`，编译 + 单元测试 + 报告记录写入 `05-00` 并保留可追溯证据，测试工程师在 `05-03` 签署；GitHub Actions 因仓库 SHA-256 与 runner SHA-1 不兼容，不作为合并门禁，仅作备份/按需链路。PR 预检不含接口冒烟 / 镜像 / 部署；测试工程师拥有一票否决权 |
 | Secrets | 平台 Secrets / 服务器安全存储 → K8s `imagePullSecrets`（内网 Registry 2）与运行期 Secret；GitHub Actions Secrets 仅备份链路使用；清单只引用 secret 名，禁止明文入库 |
 | 版本口径 | 安装时取最新稳定版本，不锁定补丁号（D-07）；示例配置基线按 [`03-01 技术选型与ADR决策记录`](../03-设计说明/01-技术选型与ADR决策记录.md) （Java 25 LTS / MySQL 8.4 LTS / Redis 8.12 / Nacos 3.3.x / ES 9.5.x / RabbitMQ 4.4.x） |
 | 当前定位 | 骨架版：先打通 dev 环境闭环；test/prod 审批与监控在补全 |
@@ -35,14 +36,14 @@
 | 2 | 编译（PR 预检的一部分） | 源码、`../../services/pom.xml`、Maven 缓存 | 在 k3s-server-1 或运维本机用 JDK 25 + Maven 执行 `./mvnw clean verify`（细分步骤可保留 `./mvnw -B -ntp clean package -DskipTests`，缓存 `~/.m2`） | 各服务 jar / 依赖清单、本地预检记录 | 中止；保留编译日志；本地预检不通过，不得合并 |
 | 3 | 单元测试（PR 预检的一部分） | 编译产物、测试源码 | `./mvnw clean verify` 覆盖单测与报告生成（细分步骤可保留 `./mvnw -B -ntp test`），报告写入 `05-00` | Surefire/JaCoCo 报告、本地预检记录 | 中止；测试工程师在 `05-03` 登记缺陷；不得合并 |
 | 4 | 接口冒烟 | 单测产物、`tests/smoke/` | 起依赖容器（MySQL 8.4/Redis 8.12/Nacos 3.3/ES 9.5/RabbitMQ 4.4），起最小服务，执行冒烟脚本 | 冒烟报告、失败请求日志 | 中止；归档日志与容器状态；不进入部署 |
-| 5 | 镜像构建 | 服务 jar、根目录 Dockerfile | k3s-server-1 逐服务用 **kaniko** 构建，按短 SHA 打标并推送 **内网 Registry 2（`192.168.1.61:30500`）** | `192.168.1.61:30500/guoba/<service>:sha-<短SHA>` | 中止；清理本次半成品标签；不进入部署 |
+| 5 | 镜像构建 | 服务 jar、根目录 Dockerfile | k3s-server-1 逐服务用 kaniko 构建，按短 SHA 打标并推送 内网 Registry 2（`192.168.1.61:30500`） | `192.168.1.61:30500/guoba/<service>:sha-<短SHA>` | 中止；清理本次半成品标签；不进入部署 |
 | 6 | 部署 dev（k3s 清单） | 阶段 5 镜像、`deploy/k3s/` 清单与 Secrets | 把 `deploy/k3s/` 中 Deployment/Service 的 `image` 字段更新为 `192.168.1.61:30500/guoba/<service>:sha-<短SHA>`，由服务器执行 `kubectl apply -f deploy/k3s/`；Argo CD 仅备选 | dev 运行环境、部署记录（SHA/时间/执行人） | 自动回滚到上一成功 SHA（第 7 节）；告警 |
 | 7 | 部署后冒烟 | dev 服务健康端点、`tests/smoke/post-deploy` | 记录 `kubectl get nodes` 3 Ready（阶段一前置）+ gateway Pod Ready + `curl -fsS http://192.168.1.6:30080/actuator/health` + 核心接口校验 | 阶段一前置记录、可访问验收记录 | 触发回滚并重新验证；仍失败则冻结 dev 并通知 |
 
-**阶段约束**
+阶段约束
 
-- 阶段 1～7 由 k3s-server-1 在 `main` 更新或按需触发时执行；**PR 预检以服务器本地编译主线为准**：在 k3s-server-1 或运维本机用 JDK 25 + Maven 执行 `./mvnw clean verify`，覆盖阶段 1～3（checkout / 编译 / 单元测试）并产出报告记录，写入 `05-00`；GitHub Actions 以 `workflow_dispatch` 仅作备份/按需链路，不作为合并门禁；阶段 4 接口冒烟归服务器本地编译主线 / 部署后验证（阶段 7），不在 PR 合并门禁内；原 push main 自动部署链路作废。
-- 阶段 3 的单测与覆盖率报告是 PR 合并预检证据（阶段 4 冒烟报告归部署后验证，非门禁）；**本地预检必须成功且有报告记录**，没有记录或本地预检失败的 PR 视为预检未通过，测试工程师在 `05-03` 签署后方可合并。
+- 阶段 1～7 由 k3s-server-1 在 `main` 更新或按需触发时执行；PR 预检以服务器本地编译主线为准：在 k3s-server-1 或运维本机用 JDK 25 + Maven 执行 `./mvnw clean verify`，覆盖阶段 1～3（checkout / 编译 / 单元测试）并产出报告记录，写入 `05-00`；GitHub Actions 以 `workflow_dispatch` 仅作备份/按需链路，不作为合并门禁；阶段 4 接口冒烟归服务器本地编译主线 / 部署后验证（阶段 7），不在 PR 合并门禁内；原 push main 自动部署链路作废。
+- 阶段 3 的单测与覆盖率报告是 PR 合并预检证据（阶段 4 冒烟报告归部署后验证，非门禁）；本地预检必须成功且有报告记录，没有记录或本地预检失败的 PR 视为预检未通过，测试工程师在 `05-03` 签署后方可合并。
 - 仓库为 SHA-256 对象格式、GitHub Actions Ubuntu runner 使用 SHA-1 git，算法不匹配（mismatched algorithms），PR 预检不走 GitHub Actions；GitHub Actions 仅保留为备份/按需链路，不作为合并门禁。
 - 所有产物（日志、报告、镜像标签、清单 SHA）必须能反查到 `CI_SHORT_SHA` 或本地预检记录，保证可追溯。
 - 部署不再使用 `docker compose -p guoba-dev up -d`；服务器统一由 `deploy/k3s/` 清单驱动，清单目录含 Deployment / Service / Ingress 三类，镜像字段由 SHA 唯一确定。
@@ -52,11 +53,13 @@
 
 ## 3. 流水线示例：GitHub Actions（备份/按需链路，不作合并门禁）
 
-> 本节为备份/按需触发链路示例；PR 预检以服务器本地编译主线记录为准，GitHub Actions 因仓库 SHA-256 与 runner SHA-1 不兼容不作为合并门禁。现行部署与预检主线见第 2、4 节（k3s-server-1 本地编译 + 内网 Registry 2）。§3.1 示例中的接口冒烟、镜像构建与清单更新步骤属备份链路，**PR 预检不执行这些步骤**。YAML 语法以 GitHub Actions 当前官方文档为准，改动前先在 `dev` 分支试跑。Java 基线为 25（[`03-01 技术选型与ADR决策记录`](../03-设计说明/01-技术选型与ADR决策记录.md)）；实际安装取最新稳定版本（D-07）。
+云端 Actions 只作备份与按需触发，不作为合并门禁。本章给出示例配置。
+
+> 本节为备份/按需触发链路示例；PR 预检以服务器本地编译主线记录为准，GitHub Actions 因仓库 SHA-256 与 runner SHA-1 不兼容不作为合并门禁。现行部署与预检主线见第 2、4 节（k3s-server-1 本地编译 + 内网 Registry 2）。§3.1 示例中的接口冒烟、镜像构建与清单更新步骤属备份链路，PR 预检不执行这些步骤。YAML 语法以 GitHub Actions 当前官方文档为准，改动前先在 `dev` 分支试跑。Java 基线为 25（[`03-01 技术选型与ADR决策记录`](../03-设计说明/01-技术选型与ADR决策记录.md)）；实际安装取最新稳定版本（D-07）。
 
 ### 3.1 `.github/workflows/ci.yml`
 
-> **本节 ci.yml 示例因仓库 SHA-256 与 Actions runner 不兼容，未落盘、不作为合并门禁；PR 预检以服务器本地记录为准**。以下 YAML 仅作备份链路示例留档。
+> 本节 ci.yml 示例因仓库 SHA-256 与 Actions runner 不兼容，未落盘、不作为合并门禁；PR 预检以服务器本地记录为准。以下 YAML 仅作备份链路示例留档。
 
 ```yaml
 name: guoba-ci
@@ -110,7 +113,7 @@ jobs:
  uses: actions/upload-artifact@v4
  with:
  name: test-reports-${{ github.sha }}
- path: "**/target/surefire-reports/**"
+ path: "/target/surefire-reports/"
 
  update-manifest:
  needs: pipeline
@@ -149,15 +152,17 @@ jobs:
 
 ## 4. 部署触发链路评估（运维 + 架构联合结论）
 
+联合结论：主线是服务器本地编译，云端退为备份。
+
 ### 4.1 背景与约束
 
 目标服务器视为云端编译环境：k3s-server-1（192.168.1.61）主动从 GitHub 拉源码，在本地完成 JDK 25 + Maven 编译、kaniko 打镜像，并推入内网 Registry 2（`192.168.1.61:30500`，数据挂 `/mnt/guoba-data/registry`），k3s 节点从内网 Registry 拉镜像启动 Pod。GitHub Actions 退为备份/按需触发，Argo CD 拉取式 GitOps 仅作备选。目标服务器仍为内网单网卡 PVE（R7 4800H / 32G，管理段 `10.10.0.0/24` 为规划值，无公网 IP、无 VPN），服务器主动出站拉源码，不需要公网入站。
 
 ### 4.2 方案 A：服务器本地编译 + 内网 Registry 2（现行主线）
 
-- 在 k3s-server-1（192.168.1.61）以 `git` 拉 GitHub monorepo 源码，使用 JDK 25 + Maven 编译；容器化用 **kaniko** 构建镜像并推入内网 Registry 2（`192.168.1.61:30500`），数据落 `/mnt/guoba-data/registry`。
+- 在 k3s-server-1（192.168.1.61）以 `git` 拉 GitHub monorepo 源码，使用 JDK 25 + Maven 编译；容器化用 kaniko 构建镜像并推入内网 Registry 2（`192.168.1.61:30500`），数据落 `/mnt/guoba-data/registry`。
 - 把 `deploy/k3s/` 清单的 `image` 字段更新为 `192.168.1.61:30500/guoba/<service>:sha-<短SHA>`，由服务器执行 `kubectl apply -f deploy/k3s/`；部署后记录 `kubectl get nodes` 3 Ready（阶段一前置）并 `curl -fsS http://192.168.1.6:30080/actuator/health` 判定可访问（阶段 7）。
-- **无需公网入站**：服务器主动出站拉 GitHub 源码，不开放任何入站端口给 GitHub，单网卡现状不变。
+- 无需公网入站：服务器主动出站拉 GitHub 源码，不开放任何入站端口给 GitHub，单网卡现状不变。
 - 镜像拉取凭据用 K8s `imagePullSecrets`（由平台 Secrets 注入内网 Registry 2 凭据，第 6 节）；源码只读凭据在服务器安全保管，清单只引用 secret 名。
 - 成本：复用现有 2T 盘与 k3s 节点，无 VPN / 公网 IP / 证书 / 防火墙改造成本；代价是编译落在 k3s-server-1，需按 [`04-02 开发测试服务器部署方案评估`](02-开发测试服务器部署方案评估.md) §2.2 资源账控制并发编译与 JVM 堆。
 
@@ -165,12 +170,12 @@ jobs:
 
 - Argo CD 拉取式 GitOps 作为备选：在 k3s 集群内部署 Argo CD（约 1.5GB 内存，已计入 [`04-02 开发测试服务器部署方案评估`](02-开发测试服务器部署方案评估.md) §2.2 资源账），配置只读 Git 凭据，定时轮询 `deploy/k3s/` 清单；`image.tag` 变为 `sha-<短SHA>` 时同步到集群。
 - GitHub Actions 推送式作为备份/备选：通过 `workflow_dispatch` 按需校验或备份镜像，不作为合并门禁；若未来要由云端直接 SSH/kubectl 连入内网 k3s 并 `kubectl apply`，必须打通入站。
-- **必须打通入站（仅推送式启用时）**：VPN 或公网入站端口 + 防火墙/NAT + 密钥管理 + TLS 证书，运维与安全成本显著上升。
+- 必须打通入站（仅推送式启用时）：VPN 或公网入站端口 + 防火墙/NAT + 密钥管理 + TLS 证书，运维与安全成本显著上升。
 - 两者均不是现行主线；启用前须补充安全评审与资源核算，现行链路不依赖公网入站。
 
 ### 4.4 联合结论
 
-**采用 4.2 服务器本地编译 + 内网 Registry 2 作为落地方式**：k3s-server-1 拉 GitHub 源码、JDK 25 + Maven 编译、kaniko 打镜像、推 `192.168.1.61:30500`、k3s 拉取并 `kubectl apply`，以 `http://192.168.1.6:30080/actuator/health` 可访问为可访问验收。4.3 的 Argo CD 拉取式 GitOps 与 GitHub Actions 推送式均为**备选/备份**，不是现行触发机制；GitHub Actions 因 SHA-256 不兼容不作为合并门禁；Argo CD 若启用需额外资源账。
+采用 4.2 服务器本地编译 + 内网 Registry 2 作为落地方式：k3s-server-1 拉 GitHub 源码、JDK 25 + Maven 编译、kaniko 打镜像、推 `192.168.1.61:30500`、k3s 拉取并 `kubectl apply`，以 `http://192.168.1.6:30080/actuator/health` 可访问为可访问验收。4.3 的 Argo CD 拉取式 GitOps 与 GitHub Actions 推送式均为备选/备份，不是现行触发机制；GitHub Actions 因 SHA-256 不兼容不作为合并门禁；Argo CD 若启用需额外资源账。
 
 > 本结论与章程 §6 对齐；[`03-01 技术选型与ADR决策记录`](../03-设计说明/01-技术选型与ADR决策记录.md) 中 ADR-0024 的 Argo CD 拉取式 GitOps 与 ADR-0006 的 ghcr.io 口径已统一为内网 Registry 2 + 服务器本地编译（Argo CD 降为备选、ghcr.io 仅备份）。本结论为运维与架构师联合技术评估；后续若 `03-01` 有 ADR 修订，以章程为准并同步回写本节与第 2、3 节。
 
@@ -178,13 +183,15 @@ jobs:
 
 ## 5. 环境区分：配置来源、审批与触发
 
+下表区分 dev、test、prod 三套环境的配置来源、审批与触发方式。
+
 | 环境 | 配置来源 | 密钥来源 | 触发方式 | 审批 | 部署范围 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | dev | `deploy/k3s/`、`deploy/config/dev/` | 平台 Secrets / 服务器安全存储 → K8s Secret / `imagePullSecrets`（`DEV_*`，内网 Registry 2） | k3s-server-1 拉源码 → 编译 → kaniko → 推内网 Registry → 更新清单 → `kubectl apply`（阶段 6～7）；Argo CD 仅备选 | 无 | gateway 单服务 → 全服务逐步放开 |
 | test | `deploy/k3s/overlays/test/`、`deploy/config/test/` | 平台 Secrets（`TEST_*`） | 按需 `workflow_dispatch` 或 tag `test-*` 校验；主线仍由服务器本地编译后按 overlay apply | 测试工程师在 `05-01`/`05-03` 确认提测准出后批准 | 执行完整回归 + 接口自动化 |
 | prod | `deploy/k3s/overlays/prod/`、`deploy/config/prod/` | 平台 Secrets（`PROD_*`），定期轮换 | 发布 tag + 手动确认；主线按服务器本地编译产物 apply | 测试报告通过、性能达标、回滚方案验证；单人项目由本人留评审记录 | 灰度 → 全量（补全） |
 
-**规则**
+规则
 
 1. 配置按环境物理分离（不同 namespace / overlay），禁止用同一份配置改参数切环境；镜像产物跨环境保持一致，只换配置与 Secret 引用。
 2. test/prod 使用 GitHub `environment` 保护规则指定审批人，未审批不得运行部署 job。
@@ -199,7 +206,7 @@ jobs:
 | 项 | 约定 |
 | :--- | :--- |
 | 存放位置 | DB 口令、Redis 密码、Nacos Token、内网 Registry 2 拉取凭据、GitHub 源码只读凭据一律放平台 Secrets / 服务器安全存储；GitHub Actions Secrets 仅备份链路使用 |
-| 落位方式 | 平台 Secrets 生成 K8s `imagePullSecrets`（从 `192.168.1.61:30500` 拉取）与运行期 K8s Secret（DB 口令、Nacos Token 等）；**清单只引用 secret 名，不写明文** |
+| 落位方式 | 平台 Secrets 生成 K8s `imagePullSecrets`（从 `192.168.1.61:30500` 拉取）与运行期 K8s Secret（DB 口令、Nacos Token 等）；清单只引用 secret 名，不写明文 |
 | 禁止入库 | 仓库中不得出现任何真实口令、Token、私钥、base64 凭据；历史误提交须立即轮换凭据 |
 | 本地约定 | 提供 `deploy/.env.example`，只含变量名与占位符；真实 `.env` 加入 `.gitignore` |
 | 注入方式 | 服务器本地构建通过受控 `env` / 平台 Secrets 注入；容器通过 `secretKeyRef` / `imagePullSecrets` 引用，禁止写进 Dockerfile 的 `ENV` 或清单明文 |
@@ -207,7 +214,7 @@ jobs:
 | 轮换 | prod 密钥至少每季度轮换一次；人员或设备变更后立即轮换；`imagePullSecrets` 轮换后需重新同步清单 |
 | 校验 | 在流水线中加入密钥扫描步骤（如 `gitleaks`），命中即失败 |
 
-`.env.example` 约定示例（**仅变量名与占位符**）：
+`.env.example` 约定示例（仅变量名与占位符）：
 
 ```ini
 MYSQL_ROOT_PASSWORD=change_me
@@ -219,11 +226,13 @@ REGISTRY_USER=your_account
 REGISTRY_TOKEN=your_token
 ```
 
-> 对应 K8s 侧：`imagePullSecrets: - name: registry-pull`（内网 Registry 2 凭据由平台 Secrets 注入）；运行期 Secret 以 `secretKeyRef` 引用（如 `NACOS_AUTH_TOKEN`、`MYSQL_ROOT_PASSWORD`）。清单中**不得**出现上述值本身。
+> 对应 K8s 侧：`imagePullSecrets: - name: registry-pull`（内网 Registry 2 凭据由平台 Secrets 注入）；运行期 Secret 以 `secretKeyRef` 引用（如 `NACOS_AUTH_TOKEN`、`MYSQL_ROOT_PASSWORD`）。清单中不得出现上述值本身。
 
 ---
 
 ## 7. 镜像策略与回滚
+
+镜像按 commit SHA 打标并推内网 Registry 2，回滚以已发布 SHA 与 tag 为依据。
 
 ### 7.1 打标规则
 
@@ -233,7 +242,7 @@ REGISTRY_TOKEN=your_token
 | 辅助标签 | `192.168.1.61:30500/guoba/gateway:sha-a1b2c3d4-build.17` | 关联构建号，便于定位 | 不可变 |
 | 别名 | `192.168.1.61:30500/guoba/gateway:latest` | 本地开发拉取便利 | 可变，仅 local 允许；部署时不用 |
 
-**禁止**：`deploy/k3s/` 清单写 `image: .../gateway:latest`；覆盖已有 SHA 标签；用发布 tag 代替 SHA 做部署定位（tag 可移动，仅作发布标记）。
+禁止：`deploy/k3s/` 清单写 `image: .../gateway:latest`；覆盖已有 SHA 标签；用发布 tag 代替 SHA 做部署定位（tag 可移动，仅作发布标记）。
 
 ### 7.2 回滚到上一个成功 SHA（dev）
 
@@ -242,7 +251,7 @@ REGISTRY_TOKEN=your_token
 | 1 | 从最近一次成功部署记录取 `PREV_SHA`（`deploy/ci/deploy-log` 或服务器部署历史） | 记录存在且对应镜像仍在内网 Registry 2（`192.168.1.61:30500`） |
 | 2 | 把 `deploy/k3s/` 清单的 `image` 字段改回 `192.168.1.61:30500/guoba/<service>:sha-$PREV_SHA`，由服务器执行 `kubectl apply -f deploy/k3s/`（或直接 `kubectl rollout undo deployment/<svc>`） | 清单与记录一致 |
 | 3 | 服务器执行 `kubectl apply -f deploy/k3s/`；Argo CD 仅备选，不作为现行回滚触发 | 相关 Pod 全部 Ready |
-| 4 | 跑**同一套**部署后验证：记录 `kubectl get nodes` 3 Ready（阶段一前置）+ `curl -fsS http://192.168.1.6:30080/actuator/health` + 核心接口校验 | 健康端点可访问 |
+| 4 | 跑同一套部署后验证：记录 `kubectl get nodes` 3 Ready（阶段一前置）+ `curl -fsS http://192.168.1.6:30080/actuator/health` + 核心接口校验 | 健康端点可访问 |
 | 5 | `bash deploy/ci/record-deploy.sh "sha-$PREV_SHA" rollback` 并在 `05-03` 登记事件 | 记录含 SHA/时间/执行人，可追溯 |
 
 > 自动回滚：阶段 7 冒烟失败时由 `deploy/ci/rollback.sh` 执行第 1～4 步；若回滚也失败，冻结环境并通知，不允许"先放着不管"。test/prod 回滚同理，但需审批后执行并保留回滚前后快照。
@@ -255,18 +264,27 @@ REGISTRY_TOKEN=your_token
 
 | 门禁点 | 强制检查 | 否决条件 | 证据文档 |
 | :--- | :--- | :--- | :--- |
-| 合并前（PR 预检） | **服务器本地编译主线预检通过**：在 k3s-server-1 或运维本机用 JDK 25 + Maven 执行 `./mvnw clean verify`，编译 + 单元测试 + 报告记录写入 `05-00` 并保留可追溯证据；逐行 review 有评论；测试工程师在 `05-03` 完成门禁签署；GitHub Actions 因 SHA-256 不兼容不作为合并门禁，仅作备份/按需链路；PR 预检不含接口冒烟（冒烟属服务器本地编译主线 / 部署后验证） | 本地预检失败（编译 / 单测不通过或缺记录）或测试工程师未签署（逐行 review 未完成亦不得合并） | `05-00` 本地预检记录 + `05-03` 签署 |
+| 合并前（PR 预检） | 服务器本地编译主线预检通过：在 k3s-server-1 或运维本机用 JDK 25 + Maven 执行 `./mvnw clean verify`，编译 + 单元测试 + 报告记录写入 `05-00` 并保留可追溯证据；逐行 review 有评论；测试工程师在 `05-03` 完成门禁签署；GitHub Actions 因 SHA-256 不兼容不作为合并门禁，仅作备份/按需链路；PR 预检不含接口冒烟（冒烟属服务器本地编译主线 / 部署后验证） | 本地预检失败（编译 / 单测不通过或缺记录）或测试工程师未签署（逐行 review 未完成亦不得合并） | `05-00` 本地预检记录 + `05-03` 签署 |
 | 提测准入 | 开发自测通过、接口文档更新、变更说明完整 | 自测报告缺失或接口文档未同步 | `05-00`、`03-03` |
 | 测试准出 | 用例执行率 100%、无阻断级缺陷、遗留缺陷有分级与责任人 | 任一不满足 | `05-01`、`05-03` |
 | 上线准入 | 回归通过、性能达标、回滚方案已验证 | 缺性能报告或回滚未演练 | 性能压测报告、部署与运维手册、本文档第 7 节 |
 | 3 节点前置 | 部署后记录 `kubectl get nodes` 3 Ready（阶段一已达成前置）并验证可访问 | 健康端点不可访问即回滚；3 Ready 不再作为门禁 | `04-00` 验收第 4/11 项、`05-03` |
 | 发布后 | 部署后冒烟 + 监控观察（补全） | 冒烟失败且回滚未成功 | 部署与运维手册、`05-03` |
 
-**落地方式**
+落地方式
 
-1. 分支保护：GitHub 将 `main` 设为保护分支，合并前须核对 **`05-00` 本地预检记录 + `05-03` 测试工程师签署**（与章程 §7.4 一致；GitHub Actions 因 SHA-256 不兼容不作为合并门禁，仅作备份/按需链路；GitHub 为唯一代码托管）。
+1. 分支保护：GitHub 将 `main` 设为保护分支，合并前须核对 `05-00` 本地预检记录 + `05-03` 测试工程师签署（与章程 §7.4 一致；GitHub Actions 因 SHA-256 不兼容不作为合并门禁，仅作备份/按需链路；GitHub 为唯一代码托管）。
 2. 服务器本地预检失败或无 `05-00` 记录时不得合并，测试工程师在 `05-03` 登记缺陷编号，缺陷关闭后重新执行 `./mvnw clean verify` 并留痕。
 3. 质量数据化：每阶段记录通过率、缺陷密度、遗留风险；不用"感觉还行"判断。
 4. 自动化优先：PR 预检为服务器本地编译主线执行 `./mvnw clean verify`，并留存编译 + 单元测试 + 报告记录到 `05-00`，不接受"本地手工点过"或无记录作为通过依据；GitHub Actions 因 SHA-256 不兼容不作为门禁证据，仅作备份/按需链路；接口冒烟随服务器本地编译主线（k3s-server-1 + 内网 Registry 2）执行，不在 PR 预检门禁内；门禁仍为拉取代码 → 编译通过 → 自动部署 → 可访问。
 5. 测试工程师对验收的"拉取代码、编译通过、自动部署、可访问"四项保留一票否决权（`04-00` §1）；"冒烟自动通过"与"回滚可行"不在门禁内。
 
+---
+
+## 本章小结
+
+- 代码托管只保留 GitHub 单一 monorepo，CI 主线是 k3s-server-1 服务器本地编译并推内网 Registry 2。
+- GitHub Actions 退为备份/按需触发，Argo CD 拉取式 GitOps 仅作备选，合并门禁由本地预检独立承担。
+- 部署目标为 PVE 上的 3 节点 k3s 集群，通过标准为拉取代码、编译通过、自动部署、可访问。
+- 阶段一（基础设施、最小服务、核心三件中间件）已独立核验 8/8 通过；冒烟自动通过与回滚不作为门禁，列为后续完善项。
+- 密钥走平台 Secrets，镜像按 commit SHA 打标，三套环境配置分离，质量门禁由测试工程师签署。
