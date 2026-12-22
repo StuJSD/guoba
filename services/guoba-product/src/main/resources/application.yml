@@ -18,6 +18,12 @@ spring:
     url: ${SPRING_DATASOURCE_URL:jdbc:mysql://192.168.1.71:3306/product?useUnicode=true&characterEncoding=utf8&connectionTimeZone=%2B08:00&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true}
     username: ${SPRING_DATASOURCE_USERNAME:root}
     password: ${SPRING_DATASOURCE_PASSWORD:}
+  # 启动时执行 schema.sql 建商品域表；脚本用 CREATE TABLE IF NOT EXISTS，可重复执行。
+  # Boot 4 默认 mode=embedded，MySQL 必须显式设为 always。
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema.sql
   cloud:
     nacos:
       discovery:
@@ -30,6 +36,19 @@ spring:
         namespace: public
         username: ${SPRING_CLOUD_NACOS_USERNAME:}
         password: ${SPRING_CLOUD_NACOS_PASSWORD:}
+
+mybatis-plus:
+  type-aliases-package: com.guoba.product.entity
+  mapper-locations: classpath*:/mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      # 主键为雪花 ID，不由数据库自增
+      id-type: assign_id
+      logic-delete-field: isDeleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
 
 management:
   endpoints:

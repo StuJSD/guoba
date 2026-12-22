@@ -50,8 +50,8 @@
         <guoba.maven-wrapper-plugin.version>3.3.4</guoba.maven-wrapper-plugin.version>
         <!-- 版本由 Cloud BOM 管理：gateway-server-webflux 5.0.5、openfeign 5.0.4；
              sentinel 2025.1.0.0 / seata 2025.1.0.0 / knife4j、jwt 仍未引入 -->
-        <!-- MyBatis Starter 4.1.x 对应 Spring Boot 4.1.x，Boot BOM 不管理其版本，集中在此。 -->
-        <mybatis-spring-boot-starter.version>4.1.0</mybatis-spring-boot-starter.version>
+        <!-- MyBatis-Plus 3.5.13+ 提供 Boot 4 专用 starter；Boot BOM 不管理其版本，集中在此。 -->
+        <mybatis-plus.version>3.5.19</mybatis-plus.version>
         <!-- nacos-client 由 SCA BOM 传递到 3.1.1，其 shaded Guava 的 AbstractFuture
              调用 Unsafe.objectFieldOffset；3.1.2 已升级 Guava，改用 VarHandle。
              当前 SCA 正式版尚未跟进，因此在根 POM 收敛版本，子模块禁止内联 version。 -->
@@ -82,6 +82,19 @@
                 <artifactId>nacos-client</artifactId>
                 <version>${nacos-client.version}</version>
             </dependency>
+            <!-- Spring Boot 4 必须用 boot4 专用 starter（boot3 版在 Spring 7 下报 factoryBeanObjectType 类型错） -->
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-spring-boot4-starter</artifactId>
+                <version>${mybatis-plus.version}</version>
+            </dependency>
+            <!-- 3.5.19 起分页/租户等基于 JSqlParser 的插件拆到独立适配模块 -->
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-jsqlparser-5.0</artifactId>
+                <version>${mybatis-plus.version}</version>
+            </dependency>
+
         </dependencies>
     </dependencyManagement>
 
