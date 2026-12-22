@@ -6,7 +6,9 @@ import vue from '@vitejs/plugin-vue'
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', '')
   const proxyTarget = env.VITE_PROXY_TARGET
+  const imgProxyTarget = env.VITE_IMG_PROXY_TARGET
   console.log('proxyTarget:', proxyTarget)
+  console.log('imgProxyTarget:', imgProxyTarget)
   return {
     base: '/',
     plugins: [vue()],
@@ -19,6 +21,10 @@ export default defineConfig(({ mode }) => {
       proxy: {
         '/api': {
           target: proxyTarget,
+          changeOrigin: true,
+        },
+        '/img': {
+          target: imgProxyTarget,
           changeOrigin: true,
         },
       },

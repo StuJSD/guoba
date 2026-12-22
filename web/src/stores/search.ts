@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { fetchProducts, type ProductItem, type ProductQuery } from '@/api/product'
 import type { PageResult } from '@/types'
+import { MOCK_PRODUCTS } from '@/mock/products'
 
 /** search：关键词、分类筛选、分页、列表与空态标记（03-04 §6.2）。 */
 export const useSearchStore = defineStore('search', () => {
@@ -57,6 +58,26 @@ export const useSearchStore = defineStore('search', () => {
     }
   }
 
+  /**
+   * mock 搜索（03-04 §7 联调前占位）：BFF 实测 503，列表改由本地 MOCK_PRODUCTS 渲染。
+   * 关键词模糊匹配 + categoryId 过滤（一级分类用前缀匹配覆盖二级）+ 本地分页；
+   * 零结果走 EmptyState，不调用真实接口。真实接口方法 search / loadMore 保持不变。
+   */
+  function searchMock(): void {
+    const kw = keyword.value.trim().toLowerCase()
+    const filtered = MOCK_PRODUCTS.filter((item) => {
+      const categoryMatch =
+        !categoryId.value ||
+        item.categoryId === categoryId.value ||
+        item.categoryId.startsWith(categoryId.value)
+      const keywordMatch = !kw || item.title.toLowerCase().includes(kw)
+      return categoryMatch && keywordMatch
+    })
+    total.value = filtered.length
+    const start = (pageNum.value - 1) * pageSize.value
+    list.value = filtered.slice(start, start + pageSize.value)
+  }
+
   function reset(): void {
     keyword.value = ''
     categoryId.value = null
@@ -78,6 +99,7 @@ export const useSearchStore = defineStore('search', () => {
     setCategory,
     search,
     loadMore,
+    searchMock,
     reset,
   }
 })
