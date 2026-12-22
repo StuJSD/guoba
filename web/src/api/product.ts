@@ -1,5 +1,5 @@
 import { request } from './request'
-import type { PageResult } from '@/types'
+import type { HomeCategoryNode, PageResult } from '@/types'
 
 export type ProductSortBy = 'default' | 'price' | 'sale'
 
@@ -12,10 +12,12 @@ export interface ProductQuery {
   order?: 'asc' | 'desc'
 }
 
-/** INF-04：categories 的树节点结构与 recommendSpuIds 元素类型尚未定稿。 */
+/** INF-04：categories 的树节点结构与 recommendSpuIds 元素类型尚未定稿。
+ * 此处为前端展示安全占位类型，仅用于 mock 渲染；
+ * Long ID 按十进制字符串占位（03-03 §2.7），不代表已与后端联调。 */
 export interface HomeResult {
-  categories: unknown[]
-  recommendSpuIds: unknown[]
+  categories: HomeCategoryNode[]
+  recommendSpuIds: string[]
 }
 
 export interface ProductSpec {

@@ -1,4 +1,15 @@
 // 全局基础样式（骨架）；页面视觉实现不在本轮范围。
+html {
+  // 始终预留滚动条槽位，避免内容高度变化引起滚动条显隐时居中容器水平跳动
+  scrollbar-gutter: stable;
+}
+
+@supports not (scrollbar-gutter: stable) {
+  html {
+    overflow-y: scroll;
+  }
+}
+
 html,
 body {
   margin: 0;
