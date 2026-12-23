@@ -1,4 +1,4 @@
-FROM eclipse-temurin:25-jre
+FROM 192.168.1.61:30500/base/eclipse-temurin:25-jre
 
 WORKDIR /app
 
