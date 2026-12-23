@@ -16,7 +16,7 @@ BASE_DIR="/mnt/guoba-data/build"
 KANIKO_IMAGE="gcr.m.daocloud.io/kaniko-project/executor:latest"
 MAVEN_IMAGE="docker.io/library/maven:3.9-eclipse-temurin-25"
 NODE="k3s-server-1"
-HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:30080/actuator/health}"
+HEALTH_URL="${HEALTH_URL:-}"
 MAVEN_GOALS="${MAVEN_GOALS:-clean package}"
 
 usage() {
@@ -32,7 +32,7 @@ usage() {
   bash deploy-service.sh gateway-minimal a06f60d190f1166fc56f58a78db7c8a56a4dbb591afdcfdccb6770c8eb6ccdd3
 
 环境变量（可选）:
-  HEALTH_URL   覆盖验收地址，默认 http://127.0.0.1:30080/actuator/health
+  HEALTH_URL   覆盖验收地址，默认按被部署服务的 ClusterIP 探测 /actuator/health
   MAVEN_GOALS  覆盖 Maven 目标，默认 "clean package"（含单元测试）
 EOF
 }
@@ -267,12 +267,23 @@ grep -E "Pushing|pushed|mounted|ERROR" "${BASE_DIR}/image-${SERVICE}-${SHORT}.lo
 echo "[4/6] verify registry manifest OK: ${IMAGE}"
 
 echo "[5/6] deploy ${IMAGE}"
-sed "s|^[[:space:]]*image: .*|          image: ${IMAGE}|" \
+# 只替换主容器镜像（首个 image 行），保留 filebeat 等 sidecar 镜像
+sed "0,/^[[:space:]]*image: /s|^[[:space:]]*image: .*|          image: ${IMAGE}|" \
   "$SRC_DIR/${MANIFEST_REL}" > "${BASE_DIR}/${SERVICE}-${SHORT}.yaml"
 grep -n 'image:' "${BASE_DIR}/${SERVICE}-${SHORT}.yaml"
 kubectl apply -f "${BASE_DIR}/${SERVICE}-${SHORT}.yaml"
 kubectl rollout status "deployment/${SERVICE}" --timeout=240s
 
+# 默认探测被部署服务自身的 ClusterIP 健康端点；HEALTH_URL 可显式覆盖
+if [ -z "$HEALTH_URL" ]; then
+  SVC_IP="$(kubectl get svc "$SERVICE" -o jsonpath='{.spec.clusterIP}' 2>/dev/null || true)"
+  SVC_PORT="$(kubectl get svc "$SERVICE" -o jsonpath='{.spec.ports[0].port}' 2>/dev/null || true)"
+  if [ -z "$SVC_IP" ] || [ -z "$SVC_PORT" ]; then
+    echo "未找到服务 ClusterIP: ${SERVICE}" >&2
+    exit 1
+  fi
+  HEALTH_URL="http://${SVC_IP}:${SVC_PORT}/actuator/health"
+fi
 echo "[6/6] health check ${HEALTH_URL}"
 HEALTH_BODY="/tmp/guoba-health-${SERVICE}"
 for _ in $(seq 1 30); do
