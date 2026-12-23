@@ -110,10 +110,10 @@ fi
 # 聚合构建：优先用 services/pom.xml 作 reactor 根，依赖模块由 -am 一并构建；
 # 旧 commit（根 POM 尚未下移）回退到单模块构建。
 if [ -f "$SRC_DIR/services/pom.xml" ]; then
-  MVN_CMD="mvn -B -ntp -f services/pom.xml -pl ${SERVICE} -am ${MAVEN_GOALS}"
+  MVN_CMD="mvn -B -ntp -Dmaven.repo.local=/m2 -f services/pom.xml -pl ${SERVICE} -am ${MAVEN_GOALS}"
   echo "       build mode=aggregate (services/pom.xml -pl ${SERVICE} -am)"
 else
-  MVN_CMD="mvn -B -ntp -f services/${SERVICE}/pom.xml ${MAVEN_GOALS}"
+  MVN_CMD="mvn -B -ntp -Dmaven.repo.local=/m2 -f services/${SERVICE}/pom.xml ${MAVEN_GOALS}"
   echo "       build mode=single-module (services/${SERVICE}/pom.xml)"
 fi
 
@@ -157,11 +157,17 @@ spec:
           volumeMounts:
             - name: src
               mountPath: /work
+            - name: m2
+              mountPath: /m2
       volumes:
         - name: src
           hostPath:
             path: ${SRC_DIR}
             type: Directory
+        - name: m2
+          hostPath:
+            path: ${BASE_DIR}/m2
+            type: DirectoryOrCreate
 EOF
 # 判成功看 Job 完成标记（写在 hostPath 上，只在 mvn 整条命令成功后生成），
 # 不抓半成品 jar；Job 对象状态仅用于快速判失败。
@@ -194,8 +200,13 @@ fi
 echo "       jar=$(basename "$JAR") size=$(stat -c%s "$JAR")"
 
 echo "[3/6] kaniko build + push ${IMAGE}"
-kubectl delete job "$IMAGE_JOB" --ignore-not-found=true >/dev/null 2>&1 || true
-kubectl apply -f - <<EOF
+# 外网基础镜像源偶发卡在 Unpacking rootfs，单次超时 180s 后重建 Job 重试一次
+ACCEPT='application/vnd.oci.image.manifest.v1+json,application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.v2+json'
+IMAGE_OK=0
+for ATTEMPT in 1 2; do
+  echo "       attempt ${ATTEMPT}/2"
+  kubectl delete job "$IMAGE_JOB" --ignore-not-found=true >/dev/null 2>&1 || true
+  kubectl apply -f - <<EOF
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -243,25 +254,27 @@ spec:
             path: ${SRC_DIR}
             type: Directory
 EOF
-# 判成功看实际产物（registry manifest）——Job 对象可能被回收，轮询其状态会读空死等
-for _ in $(seq 1 900); do
-  if curl -fsS -H 'Accept: application/vnd.oci.image.manifest.v1+json,application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.v2+json' \
-      "http://${REGISTRY}/v2/${SERVICE}/manifests/${TAG}" -o /dev/null 2>/dev/null; then
-    break
-  fi
-  failed="$(kubectl get job "$IMAGE_JOB" -o jsonpath='{.status.failed}' 2>/dev/null || true)"
-  if [ "${failed:-0}" -ge 1 ] 2>/dev/null; then
-    pod="$(job_pod "$IMAGE_JOB")"
-    if [ -n "$pod" ]; then kubectl logs "$pod" --tail=200 || true; fi
-    echo "image build/push failed" >&2
-    exit 1
-  fi
-  sleep 2
+  # 判成功看实际产物（registry manifest）——Job 对象可能被回收，轮询其状态会读空死等
+  for _ in $(seq 1 90); do
+    if curl -fsS -H "Accept: ${ACCEPT}" \
+        "http://${REGISTRY}/v2/${SERVICE}/manifests/${TAG}" -o /dev/null 2>/dev/null; then
+      IMAGE_OK=1
+      break
+    fi
+    failed="$(kubectl get job "$IMAGE_JOB" -o jsonpath='{.status.failed}' 2>/dev/null || true)"
+    if [ "${failed:-0}" -ge 1 ] 2>/dev/null; then break; fi
+    sleep 2
+  done
+  pod="$(job_pod "$IMAGE_JOB")"
+  if [ -n "$pod" ]; then kubectl logs "$pod" > "${BASE_DIR}/image-${SERVICE}-${SHORT}.log" 2>&1 || true; fi
+  if [ "$IMAGE_OK" -eq 1 ]; then break; fi
+  echo "       attempt ${ATTEMPT} 未产出 manifest，重试" >&2
+  tail -6 "${BASE_DIR}/image-${SERVICE}-${SHORT}.log" 2>/dev/null || true
 done
-curl -fsS -H 'Accept: application/vnd.oci.image.manifest.v1+json,application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.v2+json' \
-  "http://${REGISTRY}/v2/${SERVICE}/manifests/${TAG}" -o /dev/null || { echo "image build timeout: registry 无 ${TAG} manifest" >&2; exit 1; }
-pod="$(job_pod "$IMAGE_JOB")"
-if [ -n "$pod" ]; then kubectl logs "$pod" > "${BASE_DIR}/image-${SERVICE}-${SHORT}.log" 2>&1 || true; fi
+if [ "$IMAGE_OK" -ne 1 ]; then
+  echo "image build/push failed after 2 attempts: ${IMAGE}" >&2
+  exit 1
+fi
 grep -E "Pushing|pushed|mounted|ERROR" "${BASE_DIR}/image-${SERVICE}-${SHORT}.log" 2>/dev/null | tail -12 || true
 
 echo "[4/6] verify registry manifest OK: ${IMAGE}"
