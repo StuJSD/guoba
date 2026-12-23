@@ -1,0 +1,51 @@
+# guoba-auth 基础配置（dev / test 共用）
+#
+# 环境由 SPRING_PROFILES_ACTIVE 注入；未注入时默认 dev。
+# 环境差异配置放 Nacos，Data ID 见 application-dev.yml / application-test.yml。
+# Nacos 凭据只由启动进程环境变量注入，禁止写入本文件或仓库。
+
+server:
+  port: 8090
+
+spring:
+  application:
+    name: guoba-auth
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  # 无 MySQL 主库：令牌撤销与验证码辅助状态落 Redis，会员凭证经 Feign 调用 guoba-member。
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 192.168.1.73:8848
+        namespace: public
+        username: ${SPRING_CLOUD_NACOS_USERNAME:}
+        password: ${SPRING_CLOUD_NACOS_PASSWORD:}
+      config:
+        server-addr: 192.168.1.73:8848
+        namespace: public
+        username: ${SPRING_CLOUD_NACOS_USERNAME:}
+        password: ${SPRING_CLOUD_NACOS_PASSWORD:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  tracing:
+    sampling:
+      probability: 1.0
+    export:
+      enabled: true
+
+logging:
+  pattern:
+    # 控制台时间只保留日期和时分秒毫秒，去掉 T 与时区后缀以缩短行首。
+    dateformat: "yyyy-MM-dd HH:mm:ss.SSS"
+    # 保留 MDC 的 traceId/spanId；访问日志字段直接写在 message 里，便于阅读。
+    correlation: "[%X{traceId:-},%X{spanId:-}] "
+  level:
+    root: INFO
+    com.guoba: INFO
+    com.alibaba.nacos.common.remote.client.RpcClient: "OFF"
+    com.alibaba.nacos.client.auth.impl.process.HttpLoginProcessor: "OFF"
+    com.alibaba.nacos.client.naming: "WARN"

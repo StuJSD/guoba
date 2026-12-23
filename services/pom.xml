@@ -21,9 +21,18 @@
 
     <modules>
         <module>guoba-common</module>
-        <module>guoba-product</module>
         <module>guoba-gateway</module>
-        <!-- <module>guoba-order</module> -->
+        <module>guoba-bff</module>
+        <module>guoba-product</module>
+        <module>guoba-search</module>
+        <module>guoba-cart</module>
+        <module>guoba-member</module>
+        <module>guoba-ware</module>
+        <module>guoba-order</module>
+        <module>guoba-coupon</module>
+        <module>guoba-pay</module>
+        <module>guoba-auth</module>
+        <module>guoba-external</module>
     </modules>
 
     <properties>

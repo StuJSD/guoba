@@ -1,0 +1,19 @@
+# dev：本机 IDEA / 本地运行，强制读取 dev Nacos 配置并注册服务。
+# 凭据只由启动进程环境变量注入，禁止写入本文件或仓库：
+#   SPRING_CLOUD_NACOS_USERNAME / SPRING_CLOUD_NACOS_PASSWORD
+spring:
+  config:
+    import: "nacos:guoba-member-dev.yml?group=DEFAULT_GROUP"
+  cloud:
+    nacos:
+      discovery:
+        namespace: guoba-dev
+        enabled: true
+        register-enabled: true
+        fail-fast: false
+      config:
+        namespace: guoba-dev
+
+logging:
+  file:
+    name: logs/member-dev.log

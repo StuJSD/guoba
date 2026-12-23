@@ -1,0 +1,20 @@
+# test：k3s 测试环境，Nacos 连不上或凭据错即启动失败，避免“假成功”。
+spring:
+  config:
+    import: "nacos:guoba-ware-test.yml?group=DEFAULT_GROUP"
+  cloud:
+    nacos:
+      discovery:
+        namespace: guoba-test
+        enabled: true
+        register-enabled: true
+        fail-fast: true
+      config:
+        namespace: guoba-test
+
+logging:
+  file:
+    name: logs/ware-test.log
+  structured:
+    format:
+      file: ecs
