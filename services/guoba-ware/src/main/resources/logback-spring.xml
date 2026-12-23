@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+guoba-ware 日志配置：文件日志异步写盘（不改变 ECS 格式与控制台纯文本）。
+
+要点：
+  1) 复用 Spring Boot 4.1.3 自带的 file-appender.xml / structured-file-appender.xml ——
+     两者都定义名为 FILE 的 RollingFileAppender：test 用 StructuredLogEncoder(ecs)，
+     Boot 把 logging.structured.format.file=ecs 写进 FILE_LOG_STRUCTURED_FORMAT，
+     ECS 的 trace.id / span.id / service.name 等字段因此原样保留，Filebeat/ES 的关联口径不变；
+     dev 用默认纯文本（未配置 logging.structured.format.file，若无条件引入
+     structured-file-appender.xml 会因 format='' 导致启动失败）。
+  2) 在 FILE 外包一层 ch.qos.logback.classic.AsyncAppender（ASYNC_FILE）：请求线程只把
+     事件入队即返回，不再阻塞在 FileOutputStream.write 上；root 的 FILE 引用改为 ASYNC_FILE。
+  3) 控制台 appender 保持 Boot 默认纯文本，kubectl logs 仍可读。
+  4) 文件名与滚动策略继续由 application-test.yml 的 logging.file.name 与 Boot 的
+     LOGBACK_ROLLINGPOLICY_* 属性驱动，本文件不硬编码任何路径/大小。
+  5) 队列满时丢弃而非阻塞业务线程：neverBlock=true、discardingThreshold=0；
+     queueSize=1024。访问日志为 INFO，极端压力下少量丢弃可接受。
+-->
+<configuration>
+    <!-- Boot 在加载本文件前已写入 LOG_FILE / FILE_LOG_* / 控制台相关的 system properties；
+         defaults.xml 只提供缺省值与 conversionRule。 -->
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
+    <!-- 与 base.xml 相同的兜底：正常情况下 Boot 已将 LOG_FILE 设为 logging.file.name。 -->
+    <property name="LOG_FILE" value="${LOG_FILE:-${LOG_PATH:-${LOG_TEMP:-${java.io.tmpdir:-/tmp}}}/spring.log}"/>
+
+    <!-- 控制台：Boot 默认 PatternLayout，纯文本，不结构化，kubectl logs 可读。 -->
+    <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+
+    <!-- 文件：test 用 Boot 自带 ECS 结构化 RollingFileAppender，dev 用纯文本 RollingFileAppender；
+         两者 appender 名均为 FILE，统一由 ASYNC_FILE 包裹。 -->
+    <springProfile name="test">
+        <include resource="org/springframework/boot/logging/logback/structured-file-appender.xml"/>
+    </springProfile>
+    <springProfile name="!test">
+        <include resource="org/springframework/boot/logging/logback/file-appender.xml"/>
+    </springProfile>
+
+    <!-- 异步包裹 FILE：业务线程入队即返回，写盘由 AsyncAppender worker 线程完成。 -->
+    <appender name="ASYNC_FILE" class="ch.qos.logback.classic.AsyncAppender">
+        <appender-ref ref="FILE"/>
+        <queueSize>1024</queueSize>
+        <!-- 0 = 关闭「队列将满时丢弃 TRACE/DEBUG/INFO」的 Logback 默认策略；
+             配合 neverBlock=true，仅在队列真正写满时 offer 失败而丢弃单个事件。 -->
+        <discardingThreshold>0</discardingThreshold>
+        <neverBlock>true</neverBlock>
+        <!-- 留出优雅停机时的刷盘时间，减少滚动更新瞬间的日志丢失。 -->
+        <maxFlushTime>5000</maxFlushTime>
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="ASYNC_FILE"/>
+    </root>
+</configuration>

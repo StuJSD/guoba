@@ -24,7 +24,7 @@ python3 tests/loadtest/loadtest.py --concurrency 2 --duration 3 --warmup 4
 python3 tests/loadtest/loadtest.py --base-url http://<host>:<port>
 
 # 只跑单个场景；指定输出根目录
-python3 tests/loadtest/loadtest.py --scenarios hello --output-dir tests/reports
+python3 tests/loadtest/loadtest.py --scenarios health --output-dir tests/reports
 
 # 日志关联轮次：每请求注入唯一 W3C traceparent + 慢请求（>100ms）全量保留
 python3 tests/loadtest/loadtest.py --duration 60 --slow-sample-threshold-ms 100
@@ -66,14 +66,14 @@ python3 tests/loadtest/loadtest.py --error-rate-threshold 0.01
 
 ## 负载模型与指标口径
 
-- **闭环模型**：每个并发 worker 在测量窗口内按 `scenarios` 顺序循环发请求（`health` → `hello`），不做请求预堆积。因此「打通链路」= 健康检查 + 经网关到商品服务的 DB 往返。
+- **闭环模型**：每个并发 worker 在测量窗口内按 `scenarios` 顺序循环发请求（当前为 `health`），不做请求预堆积。因此「打通链路」= 网关健康检查；新增经网关到下游服务的只读场景后，链路按 `scenarios` 数组顺序自动扩展。
 - **并发 = worker 数**；每个 worker 独占一条复用的 keep-alive 连接（首请求建连，后续复用）。连接被服务端关闭或异常时重建，重建当次请求计为失败并留痕。
 - **吞吐 = 该档总请求数 / 该档实际测量时长**（非配置时长）。
 - **错误率 = 失败数 / 总请求数**；失败含 HTTP 非期望状态、断言不通过、JSON 解析失败、超时与连接异常。
 - **响应时间** = 单请求从发起到读完响应的墙钟耗时（ms）。分位数用**最近秩法**：`rank = ceil(p/100 × n)`，取排序后第 `rank` 个值。
 - **总体分位数不汇总**：跨并发档位混合无意义，分位数只看分档表。
 - **采样**：统计指标基于全部请求；`raw-results.json` 只保留采样明细（成功/失败各上限 `raw_sample_limit`），失败原因计数为全量。
-- **traceparent 注入**：`trace_inject=true`（默认）时每请求生成唯一 W3C `traceparent`（`00-<32hex trace-id>-<16hex span-id>-01`），trace-id 每请求唯一、绝不复用。请求级 `trace_id` 即本次注入值，可用 ES `trace.id` 精确关联网关与商品服务日志；`response_trace_id` 为响应头/响应体返回值，`trace_id_match` 标记两者是否一致。
+- **traceparent 注入**：`trace_inject=true`（默认）时每请求生成唯一 W3C `traceparent`（`00-<32hex trace-id>-<16hex span-id>-01`），trace-id 每请求唯一、绝不复用。请求级 `trace_id` 即本次注入值，可用 ES `trace.id` 精确关联网关与被测服务日志；`response_trace_id` 为响应头/响应体返回值，`trace_id_match` 标记两者是否一致。
 - **慢请求必留**：`slow_sample_threshold_ms > 0` 时，elapsed 超过阈值的请求全量写入 `slow_samples`（不受 `raw_sample_limit` 限制）；`slow_request_count` 为该档全量慢请求计数。阈值为 0 时关闭。
 
 ## 断言与退出码
@@ -102,11 +102,11 @@ python3 tests/loadtest/loadtest.py --error-rate-threshold 0.01
 
 ## 日志关联（ES 按 trace.id 复核）
 
-`trace_inject=true` 时每个请求注入唯一 traceparent，可用 ES REST API 按 `trace.id` 精确关联网关与商品服务日志（`path` / `service.name` 为过滤维度，`durationMs` 为服务端分段耗时）：
+`trace_inject=true` 时每个请求注入唯一 traceparent，可用 ES REST API 按 `trace.id` 精确关联网关与被测服务日志（`path` / `service.name` 为过滤维度，`durationMs` 为服务端分段耗时）：
 
-- 网关段：`service.name=guoba-gateway`、`path=/api/hello/world`，`durationMs` 含网关转发与下游往返。网关访问日志对 `/actuator` 开头路径跳过（见 `GatewayAccessLogFilter`），故 `health` 在 ES 无访问日志，只能看客户端指标。
-- 商品服务段：`service.name=guoba-product`、`path=/hello/world`，`durationMs` 为商品服务处理（含 `SELECT NOW()`）耗时。
-- 同一 `trace.id` 下两段配对：网关 `durationMs` − 商品 `durationMs` ≈ 网关转发开销；商品 `durationMs` 含 DB 往返；客户端 `elapsed_ms` 还含网络与客户端开销。
+- 网关段：`service.name=guoba-gateway`、`path` 取 `scenarios[].path`（当前为 `/actuator/health`），`durationMs` 含网关转发与下游往返。网关访问日志对 `/actuator` 开头路径跳过（见 `GatewayAccessLogFilter`），故当前 `health` 场景在 ES 无访问日志，只能看客户端指标；需在 `scenarios.json` 配置非 `/actuator` 的只读业务场景后，方可在 ES 复核网关访问日志。
+- 下游服务段：`service.name` 与 `path` 取实际转发的下游服务及路径，`durationMs` 为下游服务处理耗时。
+- 同一 `trace.id` 下两段配对：网关 `durationMs` − 下游 `durationMs` ≈ 网关转发开销；客户端 `elapsed_ms` 还含网络与客户端开销。
 
 复核慢请求：从 `raw-results.json` 的 `slow_samples` 取 `trace_id`，在 ES 以 `trace.id` 精确查询并拼出两段耗时。字段缺失或日志量不足时如实写「未判定 / 数据不足」，不得推断成结论。
 

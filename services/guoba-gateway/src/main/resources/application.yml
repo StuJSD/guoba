@@ -41,13 +41,25 @@ spring:
             - id: guoba-product
               uri: lb://guoba-product
               predicates:
-                - Path=/api/hello/world,/api/product/**
+                - Path=/api/product/**
               filters:
                 - StripPrefix=1
             - id: guoba-bff
               uri: lb://guoba-bff
               predicates:
                 - Path=/api/bff/v1/**
+              filters:
+                - StripPrefix=1
+            - id: guoba-auth
+              uri: lb://guoba-auth
+              predicates:
+                - Path=/api/auth/**
+              filters:
+                - StripPrefix=1
+            - id: guoba-external
+              uri: lb://guoba-external
+              predicates:
+                - Path=/api/external/**
               filters:
                 - StripPrefix=1
 

@@ -21,7 +21,7 @@
 用法
   python3 tests/loadtest/loadtest.py
   python3 tests/loadtest/loadtest.py --concurrency 2 --duration 3 --warmup 4
-  python3 tests/loadtest/loadtest.py --base-url http://192.168.1.6:30080 --scenarios health,hello
+  python3 tests/loadtest/loadtest.py --base-url http://192.168.1.6:30080 --scenarios health
   python3 tests/loadtest/loadtest.py --duration 60 --slow-sample-threshold-ms 100
   python3 tests/loadtest/loadtest.py --no-trace-inject --slow-sample-threshold-ms 0  # 旧行为
 """
@@ -803,7 +803,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--duration", type=float, help="覆盖所有档位的测量时长（秒）")
     parser.add_argument("--warmup", type=int, help="覆盖每档 warmup 请求数")
-    parser.add_argument("--scenarios", help="仅运行指定场景，逗号分隔，如 health,hello")
+    parser.add_argument("--scenarios", help="仅运行指定场景，逗号分隔，如 health")
     parser.add_argument("--run-id", help="覆盖 RUN_ID（默认 YYYYMMDD-HHMMSS）")
     parser.add_argument("--output-dir", help="覆盖输出根目录")
     parser.add_argument("--raw-sample-limit", type=int, help="覆盖每档每类请求明细采样上限")

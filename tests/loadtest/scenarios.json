@@ -22,16 +22,6 @@
         "http_status": 200,
         "json_equals": { "status": "UP" }
       }
-    },
-    {
-      "name": "hello",
-      "method": "GET",
-      "path": "/api/hello/world",
-      "assertions": {
-        "http_status": 200,
-        "json_equals": { "code": 0 },
-        "json_nonempty": ["traceId", "data"]
-      }
     }
   ]
 }
