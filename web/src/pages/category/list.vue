@@ -146,9 +146,6 @@ function goBack(): void {
 </script>
 
 <style scoped lang="scss">
-.list-page {
-  padding-bottom: 88px; /* 为固定 TabBar 预留（03-05 §4.5） */
-}
 .list-page__title {
   margin: 16px 0 0;
   font-size: 20px;

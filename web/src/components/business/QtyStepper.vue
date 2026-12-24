@@ -56,18 +56,18 @@ function increase(): void {
 .qty-stepper {
   display: inline-flex;
   align-items: center;
-  border: 1px solid #e5e6eb;
-  border-radius: 8px;
+  border: 1px solid #d9d9d9;
+  border-radius: 3px;
   overflow: hidden;
   background: #fff;
 }
 .qty-stepper__button {
-  width: 44px;
-  height: 44px;
+  width: 28px;
+  height: 28px;
   border: 0;
-  background: #fff;
-  color: #1f2329;
-  font-size: 20px;
+  background: #fafafa;
+  color: #333;
+  font-size: 14px;
   line-height: 1;
   cursor: pointer;
 }
@@ -76,17 +76,18 @@ function increase(): void {
   color: #e8552d;
 }
 .qty-stepper__button:disabled {
-  color: #b8bcc4;
+  color: #c9cdd4;
   cursor: not-allowed;
 }
 .qty-stepper__value {
-  min-width: 44px;
-  height: 44px;
+  min-width: 38px;
+  height: 28px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-left: 1px solid #e5e6eb;
-  border-right: 1px solid #e5e6eb;
-  font-size: 14px;
+  border-left: 1px solid #e8e8e8;
+  border-right: 1px solid #e8e8e8;
+  color: #333;
+  font-size: 13px;
 }
 </style>

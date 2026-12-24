@@ -30,30 +30,33 @@ const emit = defineEmits<{
 .status-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin: 16px 0;
+  align-items: center;
+  gap: 24px;
 }
 .status-tabs__item {
+  position: relative;
   min-height: 44px;
-  padding: 0 16px;
-  border: 1px solid #e5e6eb;
-  border-radius: 8px;
-  background: #fff;
-  color: #6b7280;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: #333;
   font-size: 14px;
   cursor: pointer;
 }
 .status-tabs__item:hover {
-  color: #e8552d;
-  border-color: #e8552d;
+  color: #ff5000;
 }
 .status-tabs__item--active {
-  background: #e8552d;
-  border-color: #e8552d;
-  color: #fff;
-  font-weight: 600;
+  color: #ff5000;
+  font-weight: 700;
 }
-.status-tabs__item--active:hover {
-  color: #fff;
+.status-tabs__item--active::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: #ff5000;
+  content: '';
 }
 </style>

@@ -1,7 +1,7 @@
 import type { Router } from 'vue-router'
 
 export const LOGIN_ROUTE = '/pages/auth/login'
-export const HOME_ROUTE = '/pages/index/index'
+export const HOME_ROUTE = '/'
 
 /** 03-04 §4：仅 P-06 / P-08 / P-09 需要登录；P-05 是登录入口，豁免。 */
 export const LOGIN_GUARDED_ROUTES = [

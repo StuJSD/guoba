@@ -31,48 +31,48 @@ const emit = defineEmits<{
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  padding: 32px 16px;
-  border: 1px dashed #e5e6eb;
-  border-radius: 12px;
+  padding: 48px 16px;
+  border: 1px solid #eee;
+  border-radius: 4px;
   background: #fff;
 }
 .empty-state__icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 48px;
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
-  background: #f7f8fa;
-  color: #6b7280;
-  font-size: 24px;
+  background: #fff5f1;
+  color: #ff5000;
+  font-size: 26px;
 }
 .empty-state__title {
   margin: 0;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
-  color: #1f2329;
+  color: #333;
 }
 .empty-state__desc {
   margin: 0;
   font-size: 12px;
   line-height: 1.5;
-  color: #6b7280;
+  color: #999;
   text-align: center;
 }
 .empty-state__action {
-  min-height: 44px;
-  margin-top: 4px;
-  padding: 0 16px;
+  min-height: 36px;
+  margin-top: 8px;
+  padding: 0 24px;
   border: 0;
-  border-radius: 8px;
-  background: #e8552d;
+  border-radius: 18px;
+  background: linear-gradient(90deg, #ff9000, #ff5000);
   color: #fff;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 700;
   cursor: pointer;
 }
 .empty-state__action:hover {
-  background: #c8431f;
+  background: linear-gradient(90deg, #ff8000, #e84326);
 }
 </style>

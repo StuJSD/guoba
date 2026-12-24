@@ -1,5 +1,5 @@
 <template>
-  <li class="cart-item">
+  <li class="cart-item" :class="{ 'cart-item--invalid': !item.valid }">
     <label class="cart-item__check">
       <input
         type="checkbox"
@@ -7,7 +7,6 @@
         :aria-label="`选择 ${item.title}`"
         @change="onToggle"
       />
-      <span class="cart-item__check-label">选择</span>
     </label>
 
     <span class="cart-item__media">
@@ -22,27 +21,34 @@
     </span>
 
     <div class="cart-item__body">
-      <div class="cart-item__head">
+      <div class="cart-item__title-row">
+        <span class="cart-item__promo">超级立减</span>
         <p class="cart-item__title">{{ item.title }}</p>
-        <button
-          type="button"
-          class="cart-item__remove"
-          :aria-label="`删除 ${item.title}`"
-          @click="emit('remove', item.skuId)"
-        >
-          删除
-        </button>
       </div>
-      <p class="cart-item__sku">{{ item.skuLabel }} · 单价 <PriceText :value="item.unitPrice" /></p>
+      <p class="cart-item__sku">颜色分类：{{ item.skuLabel }}</p>
+      <div class="cart-item__tags">
+        <span>信用卡支付</span>
+        <span>88VIP退货包运费</span>
+      </div>
       <p v-if="!item.valid" class="cart-item__warning">库存不足，可售仅 {{ item.available }} 件</p>
-      <div class="cart-item__footer">
-        <QtyStepper
-          :model-value="item.qty"
-          :max="Math.max(1, item.available)"
-          @update:model-value="onQty"
-        />
-        <span class="cart-item__subtotal">小计 <PriceText :value="item.subtotal" /></span>
-      </div>
+    </div>
+
+    <div class="cart-item__price">
+      <p class="cart-item__price-main"><span>券后</span><PriceText :value="item.unitPrice" /></p>
+      <p class="cart-item__price-sub">优惠前 ¥{{ item.unitPrice }}</p>
+    </div>
+
+    <div class="cart-item__qty">
+      <QtyStepper
+        :model-value="item.qty"
+        :max="Math.max(1, item.available)"
+        @update:model-value="onQty"
+      />
+    </div>
+
+    <div class="cart-item__ops">
+      <button type="button" @click="emit('favorite', item.skuId)">移入收藏</button>
+      <button type="button" @click="emit('remove', item.skuId)">删除</button>
     </div>
   </li>
 </template>
@@ -53,7 +59,7 @@ import type { GuestCartViewItem } from '@/types'
 import QtyStepper from './QtyStepper.vue'
 import PriceText from './PriceText.vue'
 
-/** P-04 购物车条目：纯展示组件，勾选/数量/删除抛事件给页面。 */
+/** P-04 购物车条目：淘宝风格店铺商品行，勾选/数量/删除/收藏抛事件给页面。 */
 const props = defineProps<{
   item: GuestCartViewItem
 }>()
@@ -62,6 +68,7 @@ const emit = defineEmits<{
   toggle: [skuId: string, checked: boolean]
   updateQty: [skuId: string, qty: number]
   remove: [skuId: string]
+  favorite: [skuId: string]
 }>()
 
 const imageFailed = ref(false)
@@ -81,106 +88,194 @@ function onQty(qty: number): void {
 
 <style scoped lang="scss">
 .cart-item {
-  display: flex;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: 28px 88px minmax(0, 1fr) 118px 86px 68px;
+  align-items: center;
   gap: 12px;
-  padding: 16px;
-  border: 1px solid #e5e6eb;
-  border-radius: 12px;
+  padding: 18px 12px;
+  border-bottom: 1px solid #f0f0f0;
   background: #fff;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  &--invalid {
+    background: #fafafa;
+  }
 }
+
 .cart-item__check {
   display: flex;
   align-items: center;
-  gap: 4px;
-  min-height: 44px;
-  color: #6b7280;
-  font-size: 12px;
+  justify-content: center;
+
+  input {
+    width: 16px;
+    height: 16px;
+    accent-color: #ff5000;
+    cursor: pointer;
+  }
 }
-.cart-item__check input {
-  width: 20px;
-  height: 20px;
-  accent-color: #e8552d;
-}
+
 .cart-item__media {
-  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 88px;
   height: 88px;
-  border-radius: 8px;
+  border: 1px solid #f0f0f0;
+  border-radius: 4px;
   overflow: hidden;
   background: #f7f8fa;
 }
+
 .cart-item__image {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
+
 .cart-item__placeholder {
   display: flex;
   align-items: center;
   justify-content: center;
   width: 100%;
   height: 100%;
-  background: linear-gradient(135deg, #f7f8fa, #e5e6eb);
-  color: #6b7280;
+  background: linear-gradient(135deg, #fff3eb, #ffe0d0);
+  color: #e8552d;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
 }
+
 .cart-item__body {
   display: flex;
-  flex: 1 1 auto;
   min-width: 0;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
-.cart-item__head {
+
+.cart-item__title-row {
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
+
+.cart-item__promo {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  padding: 1px 4px;
+  border-radius: 2px;
+  background: #ff5000;
+  color: #fff;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
 .cart-item__title {
   margin: 0;
-  font-size: 14px;
-  line-height: 1.5;
+  color: #333;
+  font-size: 13px;
   font-weight: 600;
-  color: #1f2329;
+  line-height: 1.45;
 }
-.cart-item__remove {
-  flex: 0 0 auto;
-  min-height: 44px;
-  padding: 0 8px;
-  border: 0;
-  background: transparent;
-  color: #6b7280;
-  font-size: 12px;
-  cursor: pointer;
-}
-.cart-item__remove:hover {
-  color: #d93026;
-}
+
 .cart-item__sku {
   margin: 0;
+  color: #999;
   font-size: 12px;
-  color: #6b7280;
 }
+
+.cart-item__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  span {
+    padding: 1px 5px;
+    border: 1px solid #ffb88c;
+    border-radius: 2px;
+    color: #ff5000;
+    font-size: 11px;
+    line-height: 1.4;
+  }
+}
+
 .cart-item__warning {
   margin: 0;
-  font-size: 12px;
   color: #d93026;
+  font-size: 12px;
 }
-.cart-item__footer {
+
+.cart-item__price {
+  text-align: right;
+}
+
+.cart-item__price-main {
+  margin: 0;
+  color: #ff5000;
+  font-size: 12px;
+
+  span {
+    margin-right: 2px;
+    font-size: 11px;
+  }
+}
+
+.cart-item__price-sub {
+  margin: 4px 0 0;
+  color: #999;
+  font-size: 11px;
+  text-decoration: line-through;
+}
+
+.cart-item__qty {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+  justify-content: center;
 }
-.cart-item__subtotal {
-  font-size: 14px;
-  color: #1f2329;
+
+.cart-item__ops {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+
+  button {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #999;
+    font-size: 12px;
+    cursor: pointer;
+
+    &:hover {
+      color: #ff5000;
+    }
+  }
+}
+
+@media (max-width: 900px) {
+  .cart-item {
+    grid-template-columns: 24px 72px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .cart-item__media {
+    width: 72px;
+    height: 72px;
+  }
+
+  .cart-item__price,
+  .cart-item__qty,
+  .cart-item__ops {
+    grid-column: 3;
+    justify-content: flex-start;
+    text-align: left;
+  }
+
+  .cart-item__ops {
+    flex-direction: row;
+    gap: 16px;
+  }
 }
 </style>

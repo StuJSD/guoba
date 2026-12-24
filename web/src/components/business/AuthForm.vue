@@ -1,75 +1,59 @@
 <template>
   <form class="auth-form" novalidate @submit.prevent="onSubmit">
-    <div class="auth-form__tabs" role="tablist" aria-label="登录或注册">
-      <button
-        type="button"
-        class="auth-form__tab"
-        :class="{ 'auth-form__tab--active': mode === 'login' }"
-        role="tab"
-        :aria-selected="mode === 'login'"
-        @click="switchMode('login')"
-      >
-        登录
-      </button>
-      <button
-        type="button"
-        class="auth-form__tab"
-        :class="{ 'auth-form__tab--active': mode === 'register' }"
-        role="tab"
-        :aria-selected="mode === 'register'"
-        @click="switchMode('register')"
-      >
-        注册
-      </button>
+    <div v-if="mode === 'register'" class="auth-form__mode-tip">
+      注册新账号 <button type="button" class="auth-form__back-login" @click="switchMode('login')">返回登录</button>
     </div>
 
-    <div class="auth-form__field">
-      <label class="auth-form__label" for="auth-phone">手机号</label>
+    <div class="auth-form__field" :class="{ 'auth-form__field--error': errors.phone }">
+      <label class="auth-form__sr-only" for="auth-phone">账号名/邮箱/手机号</label>
       <input
         id="auth-phone"
         v-model="phone"
         class="auth-form__input"
-        :class="{ 'auth-form__input--error': errors.phone }"
-        type="tel"
-        inputmode="numeric"
-        maxlength="11"
-        autocomplete="tel"
-        placeholder="请输入 11 位手机号"
+        type="text"
+        autocomplete="username"
+        placeholder="账号名/邮箱/手机号"
         :aria-invalid="!!errors.phone"
         @input="errors.phone = ''"
       />
       <p v-if="errors.phone" class="auth-form__error" role="alert">{{ errors.phone }}</p>
     </div>
 
-    <div class="auth-form__field">
-      <label class="auth-form__label" for="auth-password">密码</label>
+    <div v-if="method === 'password' || mode === 'register'" class="auth-form__field" :class="{ 'auth-form__field--error': errors.password }">
+      <label class="auth-form__sr-only" for="auth-password">请输入登录密码</label>
       <input
         id="auth-password"
         v-model="password"
         class="auth-form__input"
-        :class="{ 'auth-form__input--error': errors.password }"
         type="password"
-        autocomplete="current-password"
-        placeholder="6～20 位密码"
+        :autocomplete="mode === 'register' ? 'new-password' : 'current-password'"
+        placeholder="请输入登录密码"
         :aria-invalid="!!errors.password"
         @input="errors.password = ''"
       />
+      <button
+        v-if="mode === 'login'"
+        type="button"
+        class="auth-form__forgot"
+        @click="hint = '忘记密码：请在锅巴APP中通过手机号找回（本地演示）'"
+      >
+        忘记密码
+      </button>
       <p v-if="errors.password" class="auth-form__error" role="alert">{{ errors.password }}</p>
     </div>
 
-    <div class="auth-form__field">
-      <label class="auth-form__label" for="auth-captcha">验证码</label>
+    <div v-if="method === 'sms' || mode === 'register'" class="auth-form__field" :class="{ 'auth-form__field--error': errors.captcha }">
+      <label class="auth-form__sr-only" for="auth-captcha">验证码</label>
       <div class="auth-form__captcha-row">
         <input
           id="auth-captcha"
           v-model="captcha"
           class="auth-form__input"
-          :class="{ 'auth-form__input--error': errors.captcha }"
           type="text"
           inputmode="numeric"
           maxlength="6"
           autocomplete="off"
-          placeholder="请输入验证码"
+          :placeholder="mode === 'register' ? '请输入验证码' : '请输入短信验证码'"
           :aria-invalid="!!errors.captcha"
           @input="errors.captcha = ''"
         />
@@ -80,25 +64,50 @@
     </div>
 
     <button type="submit" class="auth-form__submit">
-      {{ mode === 'login' ? '登录' : '注册并登录' }}
+      {{ mode === 'register' ? '注册并登录' : '登 录' }}
     </button>
 
-    <div class="auth-form__demo">
-      <p class="auth-form__demo-tip">后端未就绪，可用下方入口直接注入 mock 会话体验完整流程。</p>
-      <button type="button" class="auth-form__demo-btn" @click="emit('demoLogin')">
-        本地演示登录（mock）
-      </button>
+    <div class="auth-form__extra">
+      <div class="auth-form__thirdparty">
+        <button
+          type="button"
+          class="auth-form__third-btn auth-form__third-btn--alipay"
+          aria-label="支付宝登录"
+          @click="onThirdParty('支付宝')"
+        >
+          支
+        </button>
+        <button
+          type="button"
+          class="auth-form__third-btn auth-form__third-btn--wechat"
+          aria-label="微信登录"
+          @click="onThirdParty('微信')"
+        >
+          微
+        </button>
+        <button type="button" class="auth-form__extra-link" @click="hint = '请在锅巴APP中找回账号（本地演示）'">忘记账号</button>
+        <span class="auth-form__extra-sep">|</span>
+        <button type="button" class="auth-form__extra-link" @click="switchMode('register')">免费注册</button>
+      </div>
+
+      <label class="auth-form__agreement">
+        <input v-model="agreed" type="checkbox" />
+        <span>
+          已阅读并同意以下协议：<a href="javascript:void(0)" @click.prevent>锅巴平台服务协议</a>、<a href="javascript:void(0)" @click.prevent>隐私政策</a>、<a href="javascript:void(0)" @click.prevent>法律声明</a>、<a href="javascript:void(0)" @click.prevent>支付宝及客户服务协议</a>
+        </span>
+      </label>
+      <p v-if="hint" class="auth-form__hint" role="status">{{ hint }}</p>
     </div>
   </form>
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { reactive, ref, watch } from 'vue'
 
-/** P-05 登录/注册表单：纯展示 + 前端校验组件，提交与演示登录抛事件给页面（03-05 §6.1 / §5.2）。
- * 校验规则按 US-04 手机号密码与 §5.2 表单校验：错误挂在字段下方并标红。 */
+/** P-05 登录/注册表单：淘宝风格卡片内表单，支持密码/短信登录与注册，提交与演示登录抛事件给页面。 */
 type Mode = 'login' | 'register'
 
+const props = withDefaults(defineProps<{ method?: 'password' | 'sms' }>(), { method: 'password' })
 const emit = defineEmits<{
   submit: [payload: { mode: Mode; phone: string; password: string }]
   demoLogin: []
@@ -108,12 +117,20 @@ const mode = ref<Mode>('login')
 const phone = ref('')
 const password = ref('')
 const captcha = ref('')
+const agreed = ref(true)
 const errors = reactive({ phone: '', password: '', captcha: '' })
 const captchaHint = ref('')
+const hint = ref('')
+
+watch(() => props.method, () => {
+  clearErrors()
+  hint.value = ''
+})
 
 function switchMode(next: Mode): void {
   mode.value = next
   clearErrors()
+  hint.value = ''
 }
 
 function clearErrors(): void {
@@ -134,16 +151,17 @@ function sendCaptcha(): void {
 
 function validate(): boolean {
   clearErrors()
+  hint.value = ''
   let firstInvalid = ''
   if (!/^1\d{10}$/.test(phone.value)) {
     errors.phone = '请输入正确的 11 位手机号'
     firstInvalid = 'phone'
   }
-  if (password.value.length < 6 || password.value.length > 20) {
+  if ((props.method === 'password' || mode.value === 'register') && (password.value.length < 6 || password.value.length > 20)) {
     errors.password = '密码长度需为 6～20 位'
     if (!firstInvalid) firstInvalid = 'password'
   }
-  if (!captcha.value) {
+  if ((props.method === 'sms' || mode.value === 'register') && !captcha.value) {
     errors.captcha = '请输入验证码'
     if (!firstInvalid) firstInvalid = 'captcha'
   }
@@ -152,7 +170,15 @@ function validate(): boolean {
     el?.focus()
     return false
   }
+  if (!agreed.value) {
+    hint.value = '请先阅读并同意相关协议'
+    return false
+  }
   return true
+}
+
+function onThirdParty(name: string): void {
+  hint.value = `${name}快捷登录需接入真实授权，当前为本地演示`
 }
 
 function onSubmit(): void {
@@ -166,123 +192,211 @@ function onSubmit(): void {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  margin-top: 16px;
+  margin-top: 18px;
 }
-.auth-form__tabs {
+
+.auth-form__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.auth-form__mode-tip {
   display: flex;
-  border-bottom: 1px solid #e5e6eb;
-}
-.auth-form__tab {
-  flex: 1 1 0;
-  min-height: 44px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
+  align-items: center;
+  gap: 8px;
   color: #6b7280;
-  font-size: 14px;
+  font-size: 13px;
+}
+
+.auth-form__back-login {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #e8552d;
+  font-size: 13px;
   cursor: pointer;
 }
-.auth-form__tab--active {
-  border-bottom-color: #e8552d;
-  color: #e8552d;
-  font-weight: 600;
-}
+
 .auth-form__field {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
+
+  &--error .auth-form__input {
+    border-color: #d93026;
+    background: #fff6f5;
+  }
 }
-.auth-form__label {
-  font-size: 12px;
-  color: #6b7280;
-}
+
 .auth-form__input {
   width: 100%;
   height: 44px;
-  padding: 0 12px;
-  border: 1px solid #e5e6eb;
-  border-radius: 8px;
-  background: #fff;
+  padding: 0 14px;
+  border: 1px solid #e8e8e8;
+  border-radius: 4px;
+  background: #f7f8fa;
   color: #1f2329;
   font-size: 14px;
+  transition: border-color 0.15s, background 0.15s;
+
+  &::placeholder {
+    color: #9ca3af;
+  }
+
+  &:focus {
+    border-color: #e8552d;
+    background: #fff;
+    outline: none;
+  }
 }
-.auth-form__input:focus {
-  border-color: #e8552d;
-  outline: none;
+
+.auth-form__forgot {
+  position: absolute;
+  top: 13px;
+  right: 14px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #6b7280;
+  font-size: 12px;
+  cursor: pointer;
+
+  &:hover {
+    color: #e8552d;
+  }
 }
-.auth-form__input--error {
-  border-color: #d93026;
-}
+
 .auth-form__error {
   margin: 0;
   font-size: 12px;
   color: #d93026;
 }
+
 .auth-form__hint {
   margin: 0;
   font-size: 12px;
   color: #b26a00;
 }
+
 .auth-form__captcha-row {
   display: flex;
-  gap: 8px;
+  gap: 10px;
+
+  .auth-form__input {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
 }
-.auth-form__captcha-row .auth-form__input {
-  flex: 1 1 auto;
-  min-width: 0;
-}
+
 .auth-form__captcha-btn {
   flex: 0 0 auto;
-  min-width: 104px;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid #e8552d;
-  border-radius: 8px;
-  background: #fff;
+  min-width: 112px;
+  border: 1px solid #f5c9b8;
+  border-radius: 4px;
+  background: #fff5f1;
   color: #e8552d;
-  font-size: 12px;
+  font-size: 13px;
   cursor: pointer;
+
+  &:hover {
+    background: #ffe9e0;
+  }
 }
+
 .auth-form__submit {
-  min-height: 44px;
+  height: 44px;
   border: 0;
-  border-radius: 8px;
-  background: #e8552d;
+  border-radius: 4px;
+  background: #ff5000;
   color: #fff;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 4px;
   cursor: pointer;
+
+  &:hover {
+    background: #e8552d;
+  }
 }
-.auth-form__submit:hover {
-  background: #c8431f;
-}
-.auth-form__demo {
+
+.auth-form__extra {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-top: 4px;
-  padding: 16px;
-  border: 1px dashed #e8552d;
-  border-radius: 12px;
-  background: #fff5f1;
+  gap: 12px;
 }
-.auth-form__demo-tip {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.5;
-  color: #b26a00;
+
+.auth-form__thirdparty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
 }
-.auth-form__demo-btn {
-  min-height: 44px;
+
+.auth-form__third-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
   border: 0;
-  border-radius: 8px;
-  background: #e8552d;
+  border-radius: 50%;
   color: #fff;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 700;
   cursor: pointer;
+
+  &--alipay {
+    background: #1677ff;
+  }
+
+  &--wechat {
+    background: #07c160;
+  }
 }
-.auth-form__demo-btn:hover {
-  background: #c8431f;
+
+.auth-form__extra-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #6b7280;
+  font-size: 12px;
+  cursor: pointer;
+
+  &:hover {
+    color: #e8552d;
+  }
+}
+
+.auth-form__extra-sep {
+  color: #d9d9d9;
+}
+
+.auth-form__agreement {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: #9ca3af;
+  font-size: 11px;
+  line-height: 1.6;
+  cursor: pointer;
+
+  input {
+    margin-top: 2px;
+    accent-color: #ff5000;
+  }
+
+  a {
+    color: #e8552d;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
 }
 </style>
