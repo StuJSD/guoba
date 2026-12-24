@@ -11,6 +11,12 @@
     </section>
     <ul class="profile-menu">
       <li>
+        <button type="button" class="profile-menu__item" @click="onOrderEntry">
+          <span class="profile-menu__label">我的订单</span>
+          <span class="profile-menu__value"><span aria-hidden="true">›</span></span>
+        </button>
+      </li>
+      <li>
         <button type="button" class="profile-menu__item" @click="onCouponEntry">
           <span class="profile-menu__label">我的优惠券</span>
           <span class="profile-menu__value">{{ MOCK_PROFILE.couponCount }} 张 <span aria-hidden="true">›</span></span>
@@ -56,6 +62,9 @@ function showToast(message: string): void {
   toast.value = message
   if (toastTimer) clearTimeout(toastTimer)
   toastTimer = setTimeout(() => { toast.value = '' }, 2200)
+}
+function onOrderEntry(): void {
+  void router.push({ name: 'P-08' })
 }
 function onCouponEntry(): void {
   showToast(`演示会员有 ${MOCK_PROFILE.couponCount} 张券（本地 mock，券明细接口待定稿）`)

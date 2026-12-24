@@ -1,4 +1,4 @@
-// 全局基础样式（骨架）；页面视觉实现不在本轮范围。
+// 全局基础样式：统一淘宝系浅灰底色与中文字体栈。
 html {
   // 始终预留滚动条槽位，避免内容高度变化引起滚动条显隐时居中容器水平跳动
   scrollbar-gutter: stable;
@@ -14,10 +14,10 @@ html,
 body {
   margin: 0;
   padding: 0;
-  background: #f7f8fa;
+  background: #f5f5f5;
   color: #1f2329;
-  font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, sans-serif;
-  font-size: 14px;
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Helvetica, sans-serif;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -34,24 +34,3 @@ body {
   padding: 0 16px 24px;
 }
 
-.guoba-tabbar {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  display: flex;
-  justify-content: space-around;
-  padding: 10px 0;
-  background: #fff;
-  border-top: 1px solid #ebedf0;
-}
-
-.guoba-tabbar__item {
-  color: inherit;
-  text-decoration: none;
-
-  &.router-link-active {
-    color: #1677ff;
-    font-weight: 600;
-  }
-}

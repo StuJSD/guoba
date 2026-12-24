@@ -1,6 +1,5 @@
 <template>
   <main class="guoba-page confirm-page">
-    <h1 class="confirm-page__title">订单确认</h1>
     <EmptyState v-if="!ready" title="没有待结算的商品" description="请先在购物车勾选商品，再来结算"
                 action-text="去购物车" @action="goCart" />
     <template v-else-if="snapshot && amount">
@@ -136,14 +135,8 @@ function onSubmit(): void {
 
 <style scoped lang="scss">
 .confirm-page {
-  padding-bottom: 88px;
-}
-.confirm-page__title {
-  margin: 16px 0;
-  font-size: 20px;
-  line-height: 1.4;
-  font-weight: 600;
-  color: #1f2329;
+  padding-top: 16px;
+  padding-bottom: 24px;
 }
 .confirm-section {
   display: flex;
